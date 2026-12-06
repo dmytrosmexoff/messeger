@@ -7,11 +7,10 @@ tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.
   Переписка, фото и аудиозвонки между пользователями.
-developer: Ваше имя
-website: https://github.com/ВАШ_ЛОГИН/personal-apps
-repo: https://github.com/ВАШ_ЛОГИН/personal-apps
-support: https://github.com/ВАШ_ЛОГИН/personal-apps/issues
+developer: dmytrosmexoff
+website: https://github.com/dmytrosmexoff/messeger
+repo: https://github.com/dmytrosmexoff/messeger
+support: https://github.com/dmytrosmexoff/messeger/issues
 port: 7850
-deterministicPassword: true
 dependencies: []
 releaseNotes: Первый этап: регистрация и подтверждение администратором.
