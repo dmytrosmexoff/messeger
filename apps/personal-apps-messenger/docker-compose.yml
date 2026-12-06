@@ -12,7 +12,7 @@ services:
       - web
 
   web:
-    image: ghcr.io/ВАШ_ЛОГИН/messenger:0.1.0
+    image: ghcr.io/dmytrosmexoff/messenger:0.1.0
     restart: on-failure
     environment:
       ADMIN_LOGIN: admin
