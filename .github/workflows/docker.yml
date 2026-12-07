@@ -34,8 +34,8 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: ./apps/personal-apps-messenger
-          file: ./apps/personal-apps-messenger/Dockerfile
+          context: ./personal-apps-messenger
+          file: ./personal-apps-messenger/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
