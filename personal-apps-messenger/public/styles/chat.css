@@ -618,3 +618,51 @@ body.chat-page {
   width: 240px;
   max-width: 100%;
 }
+
+/* Окно друга */
+.friend-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.friend-card {
+  width: 300px;
+  padding: 28px 24px;
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.fm-avatar {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #f0a06c, #d9734f);
+  overflow: hidden;
+}
+
+.fm-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.chat-name {
+  cursor: pointer;
+}

@@ -26,6 +26,14 @@ const cancelSelectButton = document.getElementById('cancelSelectBtn');
 const contextBar = document.getElementById('contextBar');
 const contextText = document.getElementById('contextText');
 const contextCancel = document.getElementById('contextCancel');
+const friendModal = document.getElementById('friendModal');
+const fmAvatar = document.getElementById('fmAvatar');
+const fmName = document.getElementById('fmName');
+const fmId = document.getElementById('fmId');
+const fmStatus = document.getElementById('fmStatus');
+const fmRemove = document.getElementById('fmRemove');
+const fmClose = document.getElementById('fmClose');
+let profileFriendId = null;
 
 const EMOJIS = ['😀', '😂', '😍', '😊', '😘', '😎', '🤔', '😢', '😡', '🙂', '😉', '😴',
   '👍', '👎', '👏', '🙏', '🤝', '🎉', '❤️', '🔥', '✅', '❌', '🙈', '😜'];
@@ -426,6 +434,8 @@ async function openChat(userId) {
   info.className = 'chat-info';
   const title = document.createElement('strong');
   title.textContent = friend.name;
+  title.className = 'chat-name';
+  title.addEventListener('click', () => openFriendModal(friend.userId));
   statusElement = document.createElement('span');
   statusElement.className = 'status-text';
   statusElement.textContent = statusTextFor(friend);
@@ -458,6 +468,47 @@ async function openChat(userId) {
   await loadFriends();
   scrollToBottom();
 }
+
+// Окно друга: здесь его можно удалить из своего списка (с подтверждением)
+function openFriendModal(userId) {
+  const friend = friends.find((f) => f.userId === userId);
+  if (!friend) return;
+  profileFriendId = userId;
+  fmAvatar.replaceChildren();
+  if (friend.avatarUrl) {
+    const img = document.createElement('img');
+    img.src = friend.avatarUrl;
+    img.alt = '';
+    fmAvatar.append(img);
+  } else {
+    fmAvatar.textContent = initials(friend.name);
+  }
+  fmName.textContent = friend.name;
+  fmId.textContent = 'ID ' + friend.userId;
+  fmStatus.textContent = statusTextFor(friend);
+  friendModal.classList.remove('hidden');
+}
+
+function closeFriendModal() {
+  profileFriendId = null;
+  friendModal.classList.add('hidden');
+}
+
+fmClose.addEventListener('click', closeFriendModal);
+
+fmRemove.addEventListener('click', async () => {
+  if (!profileFriendId) return;
+  if (!confirm('Удалить этого человека из друзей? Переписка сохранится. Вернуть его можно по ID.')) return;
+  try {
+    await api(`/api/friends/${profileFriendId}`, 'DELETE');
+    const removedId = profileFriendId;
+    closeFriendModal();
+    if (removedId === activeUserId) closeChat();
+    await loadFriends();
+  } catch (error) {
+    setSideMessage(error.message);
+  }
+});
 
 function insertEmoji(emoji) {
   const textarea = sendForm.elements.text;

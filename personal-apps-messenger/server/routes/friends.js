@@ -73,4 +73,15 @@ router.post('/', wrap(async (req, res) => {
   res.status(201).json(publicFriend(target));
 }));
 
+// Удалить друга из своего списка. Переписка сохраняется, у собеседника всё остаётся как было
+router.delete('/:userId', wrap(async (req, res) => {
+  const me = req.session.userId;
+  const friend = await findByUserId(req.params.userId);
+  if (!friend || !(await friendships.areFriends(me, friend.id))) {
+    return res.status(404).json({ error: 'Друг не найден' });
+  }
+  await friendships.setHiddenForMe(me, friend.id, true);
+  res.json({ ok: true });
+}));
+
 module.exports = router;

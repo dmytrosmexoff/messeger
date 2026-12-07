@@ -2,7 +2,7 @@ manifestVersion: 1
 id: personal-apps-messenger
 category: social
 name: Messenger
-version: "0.1.21"
+version: "0.1.24"
 tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.
@@ -14,4 +14,4 @@ support: https://github.com/dmytrosmexoff/messeger/issues
 port: 7850
 dependencies: []
 gallery: []
-releaseNotes: Статус в сети, галочки прочтения, голосовые сообщения, ответы и редактирование.
+releaseNotes: Мелодии входящего звонка, загружаемые администратором до 50 МБ.

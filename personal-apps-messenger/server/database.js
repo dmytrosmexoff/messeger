@@ -155,6 +155,15 @@ function schemaStatements(dialect) {
       mime_type ${str(64)} NOT NULL,
       is_default INTEGER NOT NULL DEFAULT 0,
       created_at ${str(19)} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS ringtones (
+      id ${idColumn},
+      title ${str(120)} NOT NULL,
+      file_path ${str(512)} NOT NULL,
+      mime_type ${str(64)} NOT NULL,
+      file_size INTEGER NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 0,
+      created_at ${str(19)} NOT NULL
     )`
   ];
 }

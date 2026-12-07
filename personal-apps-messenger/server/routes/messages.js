@@ -166,7 +166,7 @@ router.post('/', wrap(async (req, res) => {
     'INSERT INTO messages (sender_id, receiver_id, conversation_key, text, created_at, reply_to_id) VALUES (?, ?, ?, ?, ?, ?)',
     [me, friend.id, conversationKey(me, friend.id), text, stamp(), replyId]
   );
-  await friendships.showForBoth(me, friend.id);
+  await friendships.setHiddenForMe(friend.id, me, false);
 
   const message = await loadMessage(id);
   deliver(req, friend, message, text.slice(0, 120)).catch((err) => console.error(err));
@@ -207,7 +207,7 @@ router.post('/file', uploadFile, wrap(async (req, res) => {
     'INSERT INTO attachments (message_id, file_path, original_name, mime_type, file_size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     [messageId, relPath, originalName, req.file.mimetype || 'application/octet-stream', req.file.size, createdAt]
   );
-  await friendships.showForBoth(me, friend.id);
+  await friendships.setHiddenForMe(friend.id, me, false);
 
   const message = await loadMessage(messageId);
   deliver(req, friend, message, '📎 ' + originalName).catch((err) => console.error(err));
@@ -295,7 +295,6 @@ router.delete('/chat/:userId', wrap(async (req, res) => {
       hidden_by_receiver = CASE WHEN receiver_id = ? THEN 1 ELSE hidden_by_receiver END
     WHERE conversation_key = ?
   `, [me, me, conversationKey(me, friend.id)]);
-  await friendships.setHiddenForMe(me, friend.id, true);
 
   const io = req.app.get('io');
   if (io) io.to(`user:${me}`).emit('chat:deleted', { userId: friend.user_id });

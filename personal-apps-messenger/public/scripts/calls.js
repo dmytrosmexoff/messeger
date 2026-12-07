@@ -83,6 +83,8 @@ const Calls = (() => {
   // Используются только звуки, без изменения экрана
   let toneTimer = null;
   let toneContext = null;
+  let customRingUrl = null;
+  let ringAudio = null;
 
   function playBeep(frequency, when, duration) {
     const oscillator = toneContext.createOscillator();
@@ -96,6 +98,25 @@ const Calls = (() => {
   }
 
   function startTone(type) {
+    if (type === 'incoming' && customRingUrl) {
+      stopTone();
+      playCustomRing();
+      return;
+    }
+    startBeeps(type);
+  }
+
+  // Мелодия, которую загрузил администратор. Если браузер не дал её проиграть, остаются обычные сигналы
+  function playCustomRing() {
+    ringAudio = new Audio(customRingUrl);
+    ringAudio.loop = true;
+    ringAudio.play().catch(() => {
+      ringAudio = null;
+      startBeeps('incoming');
+    });
+  }
+
+  function startBeeps(type) {
     stopTone();
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -120,6 +141,10 @@ const Calls = (() => {
   }
 
   function stopTone() {
+    if (ringAudio) {
+      ringAudio.pause();
+      ringAudio = null;
+    }
     if (toneTimer) {
       clearInterval(toneTimer);
       toneTimer = null;
@@ -253,6 +278,7 @@ const Calls = (() => {
   }
 
   function init(s) {
+    api('/api/ringtones/active').then((data) => { customRingUrl = data.url; }).catch(() => {});
     ui.incoming = document.getElementById('incomingCall');
     ui.incomingName = document.getElementById('incomingName');
     ui.bar = document.getElementById('callBar');

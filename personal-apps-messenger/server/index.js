@@ -19,6 +19,7 @@ const pushRoutes = require('./routes/push');
 const iceRoutes = require('./routes/ice');
 const settingsRoutes = require('./routes/settings');
 const backgroundRoutes = require('./routes/backgrounds');
+const ringtoneRoutes = require('./routes/ringtones');
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const sessionMiddleware = session({
@@ -69,6 +70,7 @@ app.use('/api/push', pushRoutes);
 app.use('/api/calls', iceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/backgrounds', backgroundRoutes);
+app.use('/api/ringtones', ringtoneRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);
@@ -88,7 +90,7 @@ async function start() {
   const setup = readSetup();
   if (setup) await connectDatabase(setup.external || null);
   server.listen(PORT, () => {
-    console.log(`Сервер запущен: http://localhost:${PORT}`);
+    console.log(`Сервер запущен: http://umbrel.local:${PORT}`);
   });
 }
 

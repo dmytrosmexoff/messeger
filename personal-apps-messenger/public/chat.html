@@ -58,11 +58,24 @@
       <form id="sendForm" class="composer hidden">
         <button type="button" class="icon-btn" id="emojiBtn" aria-label="Эмодзи">😊</button>
         <label class="icon-btn" id="attachLabel" aria-label="Прикрепить файл">📎<input type="file" id="fileInput" hidden></label>
-        <button type="button" class="icon-btn" id="voiceBtn" aria-label="Голосовое сообщение">🎤</button>
         <textarea name="text" rows="1" maxlength="2000" placeholder="Сообщение"></textarea>
+        <button type="button" class="icon-btn" id="voiceBtn" aria-label="Голосовое сообщение">🎤</button>
         <button type="submit">Отправить</button>
       </form>
     </section>
+  </div>
+
+  <div class="friend-modal hidden" id="friendModal">
+    <div class="friend-card glass">
+      <div class="fm-avatar" id="fmAvatar"></div>
+      <h2 id="fmName"></h2>
+      <p class="muted" id="fmId"></p>
+      <p class="muted" id="fmStatus"></p>
+      <div class="fm-actions">
+        <button type="button" class="danger" id="fmRemove">Удалить из друзей</button>
+        <button type="button" class="secondary" id="fmClose">Закрыть</button>
+      </div>
+    </div>
   </div>
 
   <div class="call-modal hidden" id="incomingCall">

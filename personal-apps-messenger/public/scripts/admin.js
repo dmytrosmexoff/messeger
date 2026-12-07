@@ -39,6 +39,7 @@ document.querySelectorAll('.tab[data-tab]').forEach((tab) => {
     });
     if (tab.dataset.tab === 'backgrounds') loadBackgrounds();
     if (tab.dataset.tab === 'settings') loadSettings();
+    if (tab.dataset.tab === 'ringtones') loadRingtones();
   });
 });
 
@@ -195,6 +196,80 @@ settingsForm.addEventListener('submit', async (event) => {
     showMessage(settingsMessage, 'Настройки сохранены', true);
   } catch (error) {
     showMessage(settingsMessage, error.message);
+  }
+});
+
+// ----- Мелодии входящего звонка -----
+const ringtoneForm = document.getElementById('ringtoneForm');
+const ringtoneMessage = document.getElementById('ringtoneMessage');
+const ringtoneList = document.getElementById('ringtoneList');
+
+function formatMegabytes(bytes) {
+  return (bytes / (1024 * 1024)).toFixed(1) + ' МБ';
+}
+
+async function loadRingtones() {
+  const list = await api('/api/admin/ringtones');
+  ringtoneList.replaceChildren();
+  if (list.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'Мелодий пока нет';
+    ringtoneList.append(empty);
+    return;
+  }
+
+  list.forEach((ringtone) => {
+    const item = document.createElement('li');
+    item.className = 'request';
+
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = ringtone.title + (ringtone.isActive ? ' (активная)' : '');
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = formatMegabytes(ringtone.size);
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = `/api/ringtones/${ringtone.id}/file`;
+    info.append(name, meta, audio);
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    if (!ringtone.isActive) {
+      actions.append(createButton('Сделать активной', async () => {
+        await api(`/api/admin/ringtones/${ringtone.id}/active`, 'PUT');
+        loadRingtones();
+      }, 'secondary'));
+    }
+    actions.append(createButton('Удалить', async () => {
+      if (!confirm(`Удалить мелодию «${ringtone.title}»?`)) return;
+      await api(`/api/admin/ringtones/${ringtone.id}`, 'DELETE');
+      loadRingtones();
+    }, 'danger'));
+
+    item.append(info, actions);
+    ringtoneList.append(item);
+  });
+}
+
+ringtoneForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(ringtoneForm);
+  if (!form.get('file') || !form.get('file').name) {
+    showMessage(ringtoneMessage, 'Выберите файл');
+    return;
+  }
+  try {
+    const response = await fetch('/api/admin/ringtones', { method: 'POST', body: form, credentials: 'same-origin' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Не удалось загрузить мелодию');
+    ringtoneForm.reset();
+    showMessage(ringtoneMessage, 'Мелодия загружена', true);
+    loadRingtones();
+  } catch (error) {
+    showMessage(ringtoneMessage, error.message);
   }
 });
 

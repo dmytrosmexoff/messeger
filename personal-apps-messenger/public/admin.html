@@ -16,6 +16,7 @@
     <nav class="tabs">
       <button type="button" class="tab active" data-tab="users">Пользователи</button>
       <button type="button" class="tab" data-tab="backgrounds">Фоны чатов</button>
+      <button type="button" class="tab" data-tab="ringtones">Мелодии</button>
       <button type="button" class="tab" data-tab="settings">Настройки</button>
     </nav>
     <div class="top-actions">
@@ -41,6 +42,17 @@
       </form>
       <p class="muted-note">Фото с iPhone в формате HEIC не открываются на компьютере. Сохраните такой файл как JPG.</p>
       <div class="bg-grid" id="backgroundList"></div>
+    </section>
+
+    <section class="tab-panel hidden" data-panel="ringtones">
+      <form id="ringtoneForm" class="bg-upload">
+        <input name="title" placeholder="Название мелодии" maxlength="120">
+        <input type="file" name="file" accept="audio/*" required>
+        <button type="submit">Загрузить мелодию</button>
+        <p class="message" id="ringtoneMessage"></p>
+      </form>
+      <p class="muted-note">Файл до 50 МБ: MP3, WAV, OGG или M4A. Активная мелодия звучит у всех при входящем звонке.</p>
+      <ul class="requests" id="ringtoneList"></ul>
     </section>
 
     <section class="tab-panel hidden" data-panel="settings">

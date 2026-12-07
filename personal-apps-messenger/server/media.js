@@ -4,6 +4,17 @@ const { DATA_DIR } = require('./config');
 
 const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 const BACKGROUND_DIR = path.join(DATA_DIR, 'backgrounds');
+const RINGTONE_DIR = path.join(DATA_DIR, 'ringtones');
+const AUDIO_TYPES = {
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/aac': 'aac'
+};
 const IMAGE_TYPES = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -12,7 +23,11 @@ const IMAGE_TYPES = {
 };
 
 function ensureDirs() {
-  [AVATAR_DIR, BACKGROUND_DIR].forEach((dir) => fs.mkdirSync(dir, { recursive: true }));
+  [AVATAR_DIR, BACKGROUND_DIR, RINGTONE_DIR].forEach((dir) => fs.mkdirSync(dir, { recursive: true }));
+}
+
+function audioExtFor(mime) {
+  return AUDIO_TYPES[mime] || null;
 }
 
 function extFor(mime) {
@@ -29,4 +44,4 @@ function removeRelative(relPath) {
   }
 }
 
-module.exports = { DATA_DIR, AVATAR_DIR, BACKGROUND_DIR, ensureDirs, extFor, removeRelative };
+module.exports = { DATA_DIR, AVATAR_DIR, BACKGROUND_DIR, RINGTONE_DIR, ensureDirs, extFor, audioExtFor, removeRelative };

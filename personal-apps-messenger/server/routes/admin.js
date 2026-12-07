@@ -130,4 +130,74 @@ router.delete('/backgrounds/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ----- Мелодии входящего звонка (до 50 МБ) -----
+const uploadRingtone = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      media.ensureDirs();
+      cb(null, media.RINGTONE_DIR);
+    },
+    filename: (req, file, cb) => {
+      cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${media.audioExtFor(file.mimetype)}`);
+    }
+  }),
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!media.audioExtFor(file.mimetype)) {
+      return cb(new Error('Формат не поддерживается. Используйте MP3, WAV, OGG или M4A'));
+    }
+    cb(null, true);
+  }
+});
+
+function handleRingtoneUpload(req, res, next) {
+  uploadRingtone.single('file')(req, res, (err) => {
+    if (err) {
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'Мелодия больше 50 МБ' : err.message;
+      return res.status(400).json({ error: message });
+    }
+    next();
+  });
+}
+
+router.get('/ringtones', wrap(async (req, res) => {
+  const rows = await db().query('SELECT id, title, is_active, file_size FROM ringtones ORDER BY id');
+  res.json(rows.map((row) => ({ id: row.id, title: row.title, isActive: !!row.is_active, size: row.file_size })));
+}));
+
+router.post('/ringtones', handleRingtoneUpload, wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Выберите файл' });
+
+  const title = String(req.body.title || '').trim().slice(0, 120) || req.file.originalname.slice(0, 120);
+  const relPath = path.relative(media.DATA_DIR, req.file.path);
+  const count = await db().query('SELECT COUNT(*) AS n FROM ringtones');
+  const isActive = Number(count[0].n) === 0 ? 1 : 0;
+
+  const id = await db().insert(
+    'INSERT INTO ringtones (title, file_path, mime_type, file_size, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [title, relPath, req.file.mimetype, req.file.size, isActive, stamp()]
+  );
+  res.status(201).json({ id, title, isActive: !!isActive, size: req.file.size });
+}));
+
+router.put('/ringtones/:id/active', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const rows = await db().query('SELECT id FROM ringtones WHERE id = ?', [id]);
+  if (!rows[0]) return res.status(404).json({ error: 'Мелодия не найдена' });
+
+  await db().run('UPDATE ringtones SET is_active = 0');
+  await db().run('UPDATE ringtones SET is_active = 1 WHERE id = ?', [id]);
+  res.json({ ok: true });
+}));
+
+router.delete('/ringtones/:id', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const rows = await db().query('SELECT file_path FROM ringtones WHERE id = ?', [id]);
+  if (!rows[0]) return res.status(404).json({ error: 'Мелодия не найдена' });
+
+  media.removeRelative(rows[0].file_path);
+  await db().run('DELETE FROM ringtones WHERE id = ?', [id]);
+  res.json({ ok: true });
+}));
+
 module.exports = router;
