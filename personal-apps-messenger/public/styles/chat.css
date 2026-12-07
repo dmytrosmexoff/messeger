@@ -370,3 +370,69 @@
 [data-theme="light"] .bubble {
   color: #111111;
 }
+
+/* Экран чата: высота по видимой области, чтобы поле ввода оставалось внизу */
+body.chat-page {
+  overflow: hidden;
+}
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.composer {
+  flex: none;
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-info {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--field);
+  color: var(--accent);
+  font-size: 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.icon-action:hover {
+  background: rgba(42, 171, 238, 0.2);
+}
+
+.icon-action.danger-icon {
+  color: var(--danger);
+}
+
+.icon-action.danger-icon:hover {
+  background: rgba(229, 57, 53, 0.18);
+}
+
+@media (max-width: 760px) {
+  .icon-action span {
+    display: none;
+  }
+}

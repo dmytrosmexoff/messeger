@@ -11,8 +11,14 @@ loginForm.addEventListener('submit', async (event) => {
       login: form.get('login'),
       password: form.get('password')
     });
-    location.href = user.isAdmin ? 'admin.html' : 'chat.html';
+    // replace: страница входа не остаётся в истории, и «назад» не возвращает на неё
+    location.replace(user.isAdmin ? 'admin.html' : 'chat.html');
   } catch (error) {
     loginMessage.textContent = error.message;
   }
+});
+
+// Если страница восстановлена из кэша браузера, загружаем её заново
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
 });

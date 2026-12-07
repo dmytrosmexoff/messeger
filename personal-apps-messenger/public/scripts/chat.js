@@ -43,6 +43,17 @@ function setSideMessage(text, isError = true) {
   sideMessage.style.color = isError ? '' : 'var(--accent)';
 }
 
+function scrollToBottom() {
+  messagesList.scrollTop = messagesList.scrollHeight;
+}
+
+// Высота приложения равна видимой области, поэтому клавиатура не закрывает поле ввода
+function fitToViewport() {
+  const viewport = window.visualViewport;
+  app.style.height = (viewport ? viewport.height : window.innerHeight) + 'px';
+  scrollToBottom();
+}
+
 function renderFriends() {
   friendsList.replaceChildren();
   if (friends.length === 0) {
@@ -95,9 +106,9 @@ function renderFriends() {
 }
 
 function renderAttachment(attachment) {
+  const link = document.createElement('a');
+  link.href = `/api/files/${attachment.id}`;
   if (attachment.mime && attachment.mime.startsWith('image/')) {
-    const link = document.createElement('a');
-    link.href = `/api/files/${attachment.id}`;
     link.target = '_blank';
     const img = document.createElement('img');
     img.className = 'bubble-img';
@@ -106,9 +117,7 @@ function renderAttachment(attachment) {
     link.append(img);
     return link;
   }
-  const link = document.createElement('a');
   link.className = 'bubble-file';
-  link.href = `/api/files/${attachment.id}`;
   link.textContent = `📎 ${attachment.name} (${formatSize(attachment.size)})`;
   return link;
 }
@@ -153,7 +162,7 @@ function renderMessage(message) {
   }
 
   messagesList.append(item);
-  messagesList.scrollTop = messagesList.scrollHeight;
+  scrollToBottom();
 }
 
 async function loadFriends() {
@@ -161,6 +170,7 @@ async function loadFriends() {
   renderFriends();
 }
 
+// Возврат к списку чатов. fromHistory = true, когда закрытие вызвано кнопкой «назад» браузера
 function closeChat() {
   activeUserId = null;
   messagesList.replaceChildren();
@@ -175,6 +185,19 @@ function closeChat() {
   renderFriends();
 }
 
+function makeIconAction(svg, label, onClick, extraClass = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-action' + (extraClass ? ' ' + extraClass : '');
+  button.title = label;
+  button.innerHTML = svg;
+  const text = document.createElement('span');
+  text.textContent = label;
+  button.append(text);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
 async function openChat(userId) {
   const friend = friends.find((f) => f.userId === userId);
   if (!friend) return;
@@ -182,35 +205,37 @@ async function openChat(userId) {
   activeUserId = userId;
   messagesList.replaceChildren();
 
+  // Для кнопки «назад» браузера добавляем запись в историю
+  if (!(history.state && history.state.chat === userId)) {
+    history.pushState({ chat: userId }, '');
+  }
+
   chatHead.replaceChildren();
+  const info = document.createElement('div');
+  info.className = 'chat-info';
   const title = document.createElement('strong');
   title.textContent = friend.name;
   const sub = document.createElement('span');
   sub.className = 'muted';
   sub.textContent = ' · ID ' + friend.userId;
+  info.append(title, sub);
 
-  const callButton = document.createElement('button');
-  callButton.type = 'button';
-  callButton.className = 'call-btn';
-  callButton.textContent = 'Позвонить';
-  callButton.addEventListener('click', () => Calls.startCall(friend.userId, friend.name));
-
-  const deleteButton = document.createElement('button');
-  deleteButton.type = 'button';
-  deleteButton.className = 'danger-small';
-  deleteButton.textContent = 'Удалить чат';
-  deleteButton.addEventListener('click', async () => {
-    if (!confirm('Удалить переписку, файлы и этого друга из списка у обоих?')) return;
-    try {
-      await api(`/api/messages/chat/${friend.userId}`, 'DELETE');
-      closeChat();
-      await loadFriends();
-    } catch (error) {
-      setSideMessage(error.message);
-    }
-  });
-
-  chatHead.append(title, sub, callButton, deleteButton);
+  const actions = document.createElement('div');
+  actions.className = 'chat-actions';
+  actions.append(
+    makeIconAction(ICONS.phone, 'Позвонить', () => Calls.startCall(friend.userId, friend.name)),
+    makeIconAction(ICONS.trash, 'Удалить чат', async () => {
+      if (!confirm('Удалить переписку, файлы и этого друга из списка у обоих?')) return;
+      try {
+        await api(`/api/messages/chat/${friend.userId}`, 'DELETE');
+        closeChat();
+        await loadFriends();
+      } catch (error) {
+        setSideMessage(error.message);
+      }
+    }, 'danger-icon')
+  );
+  chatHead.append(info, actions);
 
   sendForm.classList.remove('hidden');
   app.classList.add('show-chat');
@@ -237,7 +262,23 @@ EMOJIS.forEach((emoji) => {
 
 emojiButton.addEventListener('click', () => emojiPanel.classList.toggle('hidden'));
 
-backButton.addEventListener('click', closeChat);
+// Кнопка «назад» в чате: если есть запись в истории, идём назад, иначе просто закрываем чат
+backButton.addEventListener('click', () => {
+  if (history.state && history.state.chat) {
+    history.back();
+  } else {
+    closeChat();
+  }
+});
+
+// Системная кнопка «назад»: закрываем чат, но не уходим со страницы
+window.addEventListener('popstate', () => {
+  if (activeUserId) closeChat();
+});
+
+sendForm.elements.text.addEventListener('focus', () => {
+  setTimeout(scrollToBottom, 300);
+});
 
 sendForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -302,16 +343,25 @@ addFriendForm.addEventListener('submit', async (event) => {
 logoutButton.addEventListener('click', async (event) => {
   event.preventDefault();
   await api('/api/auth/logout', 'POST');
-  location.href = 'login.html';
+  location.replace('login.html');
 });
 
 themeButton.addEventListener('click', () => Theme.toggle());
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitToViewport);
+}
+fitToViewport();
 
 async function start() {
   try {
     me = await api('/api/auth/me');
   } catch (error) {
-    location.href = 'login.html';
+    location.replace('login.html');
     return;
   }
   meName.textContent = [me.firstName, me.lastName].filter(Boolean).join(' ');
