@@ -1,0 +1,141 @@
+.danger {
+  background: var(--danger);
+}
+
+.danger:hover {
+  background: #c62828;
+}
+
+/* Полноэкранный экран звонка */
+.call-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 64px 24px 48px;
+  background: linear-gradient(160deg, #6a5ae0 0%, #3d8fe6 55%, #2aa6d8 100%);
+  color: #fff;
+  text-align: center;
+}
+
+.call-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.call-avatar-ring {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 16px rgba(255, 255, 255, 0.08);
+}
+
+.call-avatar {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 48px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #f0a06c, #d9734f);
+}
+
+.call-top h2 {
+  margin: 16px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.call-top p {
+  margin: 0;
+  font-size: 17px;
+  opacity: 0.85;
+}
+
+.call-controls {
+  display: flex;
+  justify-content: space-around;
+  width: 100%;
+  max-width: 420px;
+}
+
+.call-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.call-round {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  cursor: pointer;
+}
+
+.call-round:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.call-round.end {
+  background: #e53935;
+}
+
+.call-round.end:hover {
+  background: #c62828;
+}
+
+.call-round.accept {
+  background: #43a047;
+}
+
+.call-round.accept:hover {
+  background: #388e3c;
+}
+
+.call-round.end svg,
+.call-round.reject svg {
+  transform: rotate(135deg);
+}
+
+.call-round.accept svg {
+  transform: none;
+}
+
+/* Полоска сверху: видна во время звонка, нажатие открывает экран звонка */
+.call-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: #2aabee;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.call-banner.incoming {
+  background: #43a047;
+}
