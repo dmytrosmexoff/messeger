@@ -52,37 +52,23 @@
 
   <div class="call-banner hidden" id="callBanner" role="status"></div>
 
-  <section class="call-screen hidden" id="callScreen" aria-live="polite">
-    <div class="call-top">
-      <div class="call-avatar-ring"><div class="call-avatar" id="callAvatar"></div></div>
-      <h2 id="callName"></h2>
-      <p id="callStatus"></p>
-    </div>
-    <div class="call-controls hidden" id="incomingActions">
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round accept" id="acceptCallBtn" aria-label="Принять"></button>
-        <span>Принять</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round end" id="rejectCallBtn" aria-label="Отклонить"></button>
-        <span>Отклонить</span>
+  <div class="call-modal hidden" id="incomingCall">
+    <div class="call-card glass">
+      <p class="muted">Входящий звонок</p>
+      <h2 id="incomingName"></h2>
+      <div class="call-actions">
+        <button type="button" class="danger" id="rejectCallBtn">Отклонить</button>
+        <button type="button" id="acceptCallBtn">Принять</button>
       </div>
     </div>
-    <div class="call-controls hidden" id="activeActions">
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round" id="speakerBtn" aria-label="Звук"></button>
-        <span>Звук</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round" id="muteCallBtn" aria-label="Микрофон"></button>
-        <span>Микрофон</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round end" id="endCallBtn" aria-label="Завершить"></button>
-        <span>Завершить</span>
-      </div>
-    </div>
-  </section>
+  </div>
+
+  <div class="call-bar glass hidden" id="callBar">
+    <span id="callName"></span>
+    <span class="muted" id="callStatus"></span>
+    <button type="button" class="secondary" id="muteCallBtn">Выключить микрофон</button>
+    <button type="button" class="danger" id="endCallBtn">Завершить</button>
+  </div>
 
   <audio id="remoteAudio" autoplay></audio>
 
