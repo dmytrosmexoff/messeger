@@ -1,4 +1,5 @@
 const app = document.getElementById('app');
+const appTitle = document.getElementById('appTitle');
 const friendsList = document.getElementById('friends');
 const messagesList = document.getElementById('messages');
 const chatHead = document.getElementById('chatHead');
@@ -7,20 +8,42 @@ const addFriendForm = document.getElementById('addFriendForm');
 const sideMessage = document.getElementById('sideMessage');
 const backButton = document.getElementById('backBtn');
 const meName = document.getElementById('meName');
+const adminLink = document.getElementById('adminLink');
 const logoutButton = document.getElementById('logoutBtn');
 const fileInput = document.getElementById('fileInput');
+const attachLabel = document.getElementById('attachLabel');
+const voiceButton = document.getElementById('voiceBtn');
 const emojiButton = document.getElementById('emojiBtn');
 const emojiPanel = document.getElementById('emojiPanel');
 const notifyButton = document.getElementById('notifyBtn');
-const themeButton = document.getElementById('themeBtn');
+const selectBar = document.getElementById('selectBar');
+const selectCount = document.getElementById('selectCount');
+const replyButton = document.getElementById('replyBtn');
+const editButton = document.getElementById('editBtn');
+const deleteMeButton = document.getElementById('deleteMeBtn');
+const deleteAllButton = document.getElementById('deleteAllBtn');
+const cancelSelectButton = document.getElementById('cancelSelectBtn');
+const contextBar = document.getElementById('contextBar');
+const contextText = document.getElementById('contextText');
+const contextCancel = document.getElementById('contextCancel');
 
 const EMOJIS = ['😀', '😂', '😍', '😊', '😘', '😎', '🤔', '😢', '😡', '🙂', '😉', '😴',
   '👍', '👎', '👏', '🙏', '🤝', '🎉', '❤️', '🔥', '✅', '❌', '🙈', '😜'];
 
 let me = null;
+let settings = { allowFiles: true, allowCalls: true, appName: 'Мессенджер' };
 let friends = [];
 let activeUserId = null;
 let socket = null;
+let statusElement = null;
+let selecting = false;
+const selected = new Set();
+let justSelected = null;
+const messageCache = new Map();
+let replyTo = null;
+let editingId = null;
+let recorder = null;
+let recordChunks = [];
 
 function initials(name) {
   return name.split(' ').map((word) => word[0]).join('').slice(0, 2).toUpperCase();
@@ -44,7 +67,9 @@ function setSideMessage(text, isError = true) {
 }
 
 function scrollToBottom() {
-  messagesList.scrollTop = messagesList.scrollHeight;
+  requestAnimationFrame(() => {
+    messagesList.scrollTop = messagesList.scrollHeight;
+  });
 }
 
 // Высота приложения равна видимой области, поэтому клавиатура не закрывает поле ввода
@@ -52,6 +77,26 @@ function fitToViewport() {
   const viewport = window.visualViewport;
   app.style.height = (viewport ? viewport.height : window.innerHeight) + 'px';
   scrollToBottom();
+}
+
+function applyBackground(backgroundId) {
+  messagesList.style.backgroundImage = backgroundId
+    ? `url("/api/backgrounds/${backgroundId}/file")`
+    : '';
+}
+
+function statusTextFor(friend) {
+  if (friend.online) return 'в сети';
+  if (friend.lastSeen) return `был(а) в сети ${formatTime(friend.lastSeen)}`;
+  return 'не в сети';
+}
+
+function updateHeaderStatus() {
+  if (!statusElement || !activeUserId) return;
+  const friend = friends.find((f) => f.userId === activeUserId);
+  if (!friend) return;
+  statusElement.textContent = statusTextFor(friend);
+  statusElement.classList.toggle('online', !!friend.online);
 }
 
 function renderFriends() {
@@ -70,8 +115,15 @@ function renderFriends() {
     item.addEventListener('click', () => openChat(friend.userId));
 
     const avatar = document.createElement('div');
-    avatar.className = 'avatar';
-    avatar.textContent = initials(friend.name);
+    avatar.className = 'avatar' + (friend.online ? ' online' : '');
+    if (friend.avatarUrl) {
+      const img = document.createElement('img');
+      img.src = friend.avatarUrl;
+      img.alt = '';
+      avatar.append(img);
+    } else {
+      avatar.textContent = initials(friend.name);
+    }
 
     const body = document.createElement('div');
     body.className = 'friend-body';
@@ -106,13 +158,22 @@ function renderFriends() {
 }
 
 function renderAttachment(attachment) {
+  const url = `/api/files/${attachment.id}`;
+  if (attachment.mime && attachment.mime.startsWith('audio/')) {
+    const audio = document.createElement('audio');
+    audio.className = 'bubble-audio';
+    audio.controls = true;
+    audio.preload = 'metadata';
+    audio.src = url;
+    return audio;
+  }
   const link = document.createElement('a');
-  link.href = `/api/files/${attachment.id}`;
+  link.href = url;
   if (attachment.mime && attachment.mime.startsWith('image/')) {
     link.target = '_blank';
     const img = document.createElement('img');
     img.className = 'bubble-img';
-    img.src = `/api/files/${attachment.id}`;
+    img.src = url;
     img.alt = attachment.name;
     link.append(img);
     return link;
@@ -122,45 +183,185 @@ function renderAttachment(attachment) {
   return link;
 }
 
+// Долгое нажатие выделяет сообщение, обычный тап в режиме выделения переключает его
+function bindSelection(item, id) {
+  let timer = null;
+  const cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  item.addEventListener('pointerdown', () => {
+    justSelected = null;
+    timer = setTimeout(() => {
+      timer = null;
+      justSelected = id;
+      enterSelect(id, item);
+    }, 450);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((type) => {
+    item.addEventListener(type, cancel);
+  });
+
+  item.addEventListener('click', (event) => {
+    if (justSelected === id) {
+      justSelected = null;
+      event.preventDefault();
+      return;
+    }
+    if (selecting) {
+      event.preventDefault();
+      toggleSelect(id, item);
+    }
+  });
+}
+
+function enterSelect(id, item) {
+  selecting = true;
+  selected.add(id);
+  item.classList.add('selected');
+  updateSelectBar();
+}
+
+function toggleSelect(id, item) {
+  if (selected.has(id)) {
+    selected.delete(id);
+    item.classList.remove('selected');
+  } else {
+    selected.add(id);
+    item.classList.add('selected');
+  }
+  if (selected.size === 0) {
+    exitSelect();
+  } else {
+    updateSelectBar();
+  }
+}
+
+function exitSelect() {
+  selecting = false;
+  selected.clear();
+  messagesList.querySelectorAll('.selected').forEach((el) => el.classList.remove('selected'));
+  selectBar.classList.add('hidden');
+}
+
+function updateSelectBar() {
+  selectCount.textContent = `Выбрано: ${selected.size}`;
+  const ids = [...selected];
+  const messages = ids.map((id) => messageCache.get(id)).filter(Boolean);
+  const hasMine = messages.some((m) => m.from_id === me.userId);
+  const single = messages.length === 1 ? messages[0] : null;
+
+  replyButton.classList.toggle('hidden', !single);
+  editButton.classList.toggle('hidden', !(single && single.from_id === me.userId && !single.attachment && single.text));
+  deleteAllButton.classList.toggle('hidden', !hasMine);
+  selectBar.classList.remove('hidden');
+}
+
+async function bulkDelete(scope) {
+  if (selected.size === 0) return;
+  try {
+    const result = await api('/api/messages/delete-many', 'POST', { ids: [...selected], scope });
+    removeMessages(result.ids);
+    exitSelect();
+    await loadFriends();
+  } catch (error) {
+    setSideMessage(error.message);
+  }
+}
+
+function removeMessages(ids) {
+  ids.forEach((id) => {
+    messageCache.delete(id);
+    const element = messagesList.querySelector(`[data-id="${id}"]`);
+    if (element) element.remove();
+  });
+}
+
+function snippetOf(message) {
+  return (message.text || (message.attachment ? '📎 Вложение' : '')).slice(0, 60);
+}
+
+function showContext(text) {
+  contextText.textContent = text;
+  contextBar.classList.remove('hidden');
+}
+
+function clearContext() {
+  if (editingId) sendForm.elements.text.value = '';
+  replyTo = null;
+  editingId = null;
+  contextBar.classList.add('hidden');
+}
+
+function tickFor(message) {
+  const tick = document.createElement('span');
+  tick.className = 'tick' + (message.readAt ? ' read' : '');
+  tick.textContent = message.readAt ? '✓✓' : '✓';
+  return tick;
+}
+
+function updateBubble(message) {
+  const item = messagesList.querySelector(`[data-id="${message.id}"]`);
+  if (!item) return;
+  const text = item.querySelector('.msg-text');
+  if (text) text.textContent = message.text;
+  const meta = item.querySelector('.bubble-meta');
+  if (meta && message.editedAt && !meta.querySelector('.edited-mark')) {
+    const mark = document.createElement('span');
+    mark.className = 'edited-mark';
+    mark.textContent = 'изменено';
+    meta.prepend(mark);
+  }
+}
+
 function renderMessage(message) {
   if (messagesList.querySelector(`[data-id="${message.id}"]`)) return;
+  messageCache.set(message.id, message);
 
+  const mine = message.from_id === me.userId;
   const item = document.createElement('li');
-  item.className = 'bubble' + (message.from_id === me.userId ? ' mine' : '');
+  item.className = 'bubble' + (mine ? ' mine' : '');
   item.dataset.id = message.id;
+
+  if (message.replyTo) {
+    const quote = document.createElement('div');
+    quote.className = 'quote';
+    const quoteName = document.createElement('strong');
+    quoteName.textContent = message.replyTo.name;
+    const quoteText = document.createElement('span');
+    quoteText.textContent = message.replyTo.text;
+    quote.append(quoteName, quoteText);
+    item.append(quote);
+  }
 
   if (message.attachment) {
     item.append(renderAttachment(message.attachment));
   }
   if (message.text) {
     const text = document.createElement('span');
+    text.className = 'msg-text';
     text.textContent = message.text;
     item.append(text);
   }
 
-  const time = document.createElement('span');
-  time.className = 'bubble-time';
-  time.textContent = formatTime(message.created_at);
-  item.append(time);
-
-  if (message.from_id === me.userId) {
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'bubble-delete';
-    remove.textContent = 'Удалить';
-    remove.addEventListener('click', async () => {
-      if (!confirm('Удалить сообщение у обоих собеседников?')) return;
-      try {
-        await api(`/api/messages/${message.id}`, 'DELETE');
-        item.remove();
-        await loadFriends();
-      } catch (error) {
-        setSideMessage(error.message);
-      }
-    });
-    item.append(remove);
+  const meta = document.createElement('div');
+  meta.className = 'bubble-meta';
+  if (message.edited) {
+    const mark = document.createElement('span');
+    mark.className = 'edited-mark';
+    mark.textContent = 'изменено';
+    meta.append(mark);
   }
+  const time = document.createElement('span');
+  time.textContent = formatTime(message.created_at);
+  meta.append(time);
+  if (mine) meta.append(tickFor(message));
+  item.append(meta);
 
+  bindSelection(item, message.id);
   messagesList.append(item);
   scrollToBottom();
 }
@@ -168,11 +369,14 @@ function renderMessage(message) {
 async function loadFriends() {
   friends = await api('/api/friends');
   renderFriends();
+  updateHeaderStatus();
 }
 
-// Возврат к списку чатов. fromHistory = true, когда закрытие вызвано кнопкой «назад» браузера
 function closeChat() {
+  exitSelect();
+  clearContext();
   activeUserId = null;
+  statusElement = null;
   messagesList.replaceChildren();
   chatHead.replaceChildren();
   const hint = document.createElement('span');
@@ -202,10 +406,17 @@ async function openChat(userId) {
   const friend = friends.find((f) => f.userId === userId);
   if (!friend) return;
 
+  exitSelect();
+  clearContext();
   activeUserId = userId;
   messagesList.replaceChildren();
+  messageCache.clear();
 
-  // Для кнопки «назад» браузера добавляем запись в историю
+  // Пустой элемент, который прижимает сообщения к низу экрана
+  const spacer = document.createElement('li');
+  spacer.className = 'spacer';
+  messagesList.append(spacer);
+
   if (!(history.state && history.state.chat === userId)) {
     history.pushState({ chat: userId }, '');
   }
@@ -215,26 +426,27 @@ async function openChat(userId) {
   info.className = 'chat-info';
   const title = document.createElement('strong');
   title.textContent = friend.name;
-  const sub = document.createElement('span');
-  sub.className = 'muted';
-  sub.textContent = ' · ID ' + friend.userId;
-  info.append(title, sub);
+  statusElement = document.createElement('span');
+  statusElement.className = 'status-text';
+  statusElement.textContent = statusTextFor(friend);
+  statusElement.classList.toggle('online', !!friend.online);
+  info.append(title, statusElement);
 
   const actions = document.createElement('div');
   actions.className = 'chat-actions';
-  actions.append(
-    makeIconAction(ICONS.phone, 'Позвонить', () => Calls.startCall(friend.userId, friend.name)),
-    makeIconAction(ICONS.trash, 'Удалить чат', async () => {
-      if (!confirm('Удалить переписку, файлы и этого друга из списка у обоих?')) return;
-      try {
-        await api(`/api/messages/chat/${friend.userId}`, 'DELETE');
-        closeChat();
-        await loadFriends();
-      } catch (error) {
-        setSideMessage(error.message);
-      }
-    }, 'danger-icon')
-  );
+  if (settings.allowCalls) {
+    actions.append(makeIconAction(ICONS.phone, 'Позвонить', () => Calls.startCall(friend.userId, friend.name)));
+  }
+  actions.append(makeIconAction(ICONS.trash, 'Удалить чат', async () => {
+    if (!confirm('Скрыть переписку у вас? Собеседник её увидит по-прежнему.')) return;
+    try {
+      await api(`/api/messages/chat/${friend.userId}`, 'DELETE');
+      closeChat();
+      await loadFriends();
+    } catch (error) {
+      setSideMessage(error.message);
+    }
+  }, 'danger-icon'));
   chatHead.append(info, actions);
 
   sendForm.classList.remove('hidden');
@@ -244,6 +456,7 @@ async function openChat(userId) {
   messages.forEach(renderMessage);
   await api(`/api/messages/read/${userId}`, 'POST');
   await loadFriends();
+  scrollToBottom();
 }
 
 function insertEmoji(emoji) {
@@ -262,7 +475,35 @@ EMOJIS.forEach((emoji) => {
 
 emojiButton.addEventListener('click', () => emojiPanel.classList.toggle('hidden'));
 
-// Кнопка «назад» в чате: если есть запись в истории, идём назад, иначе просто закрываем чат
+replyButton.addEventListener('click', () => {
+  const message = messageCache.get([...selected][0]);
+  exitSelect();
+  if (!message) return;
+  replyTo = message;
+  editingId = null;
+  showContext(`Ответ: ${snippetOf(message)}`);
+  sendForm.elements.text.focus();
+});
+
+editButton.addEventListener('click', () => {
+  const message = messageCache.get([...selected][0]);
+  exitSelect();
+  if (!message) return;
+  replyTo = null;
+  editingId = message.id;
+  sendForm.elements.text.value = message.text;
+  showContext('Редактирование сообщения');
+  sendForm.elements.text.focus();
+});
+
+contextCancel.addEventListener('click', clearContext);
+
+deleteMeButton.addEventListener('click', () => bulkDelete('me'));
+deleteAllButton.addEventListener('click', () => {
+  if (confirm('Удалить выбранные сообщения у всех собеседников?')) bulkDelete('all');
+});
+cancelSelectButton.addEventListener('click', exitSelect);
+
 backButton.addEventListener('click', () => {
   if (history.state && history.state.chat) {
     history.back();
@@ -271,7 +512,6 @@ backButton.addEventListener('click', () => {
   }
 });
 
-// Системная кнопка «назад»: закрываем чат, но не уходим со страницы
 window.addEventListener('popstate', () => {
   if (activeUserId) closeChat();
 });
@@ -287,16 +527,30 @@ sendForm.addEventListener('submit', async (event) => {
   if (!text || !activeUserId) return;
 
   try {
-    const message = await api('/api/messages', 'POST', { to: activeUserId, text });
+    if (editingId) {
+      const id = editingId;
+      const result = await api(`/api/messages/${id}`, 'PATCH', { text });
+      const cached = messageCache.get(id);
+      if (cached) {
+        cached.text = result.text;
+        cached.editedAt = result.editedAt;
+        cached.edited = true;
+      }
+      updateBubble({ id, text: result.text, editedAt: result.editedAt });
+    } else {
+      const body = { to: activeUserId, text };
+      if (replyTo) body.replyTo = replyTo.id;
+      const message = await api('/api/messages', 'POST', body);
+      renderMessage(message);
+    }
     textarea.value = '';
-    renderMessage(message);
+    clearContext();
     await loadFriends();
   } catch (error) {
     setSideMessage(error.message);
   }
 });
 
-// Enter отправляет, Shift+Enter переносит строку
 sendForm.elements.text.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -304,27 +558,77 @@ sendForm.elements.text.addEventListener('keydown', (event) => {
   }
 });
 
-fileInput.addEventListener('change', async () => {
-  const file = fileInput.files[0];
-  if (!file || !activeUserId) return;
-
+// Отправка любого файла, включая голосовые
+async function sendFile(file, caption = '') {
+  if (!activeUserId) return;
   const form = new FormData();
   form.append('to', activeUserId);
-  form.append('text', sendForm.elements.text.value.trim());
+  form.append('text', caption);
+  if (replyTo) form.append('replyTo', String(replyTo.id));
   form.append('file', file);
 
+  const response = await fetch('/api/messages/file', { method: 'POST', body: form, credentials: 'same-origin' });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Не удалось отправить файл');
+  renderMessage(data);
+  clearContext();
+  await loadFriends();
+}
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
   try {
-    const response = await fetch('/api/messages/file', { method: 'POST', body: form, credentials: 'same-origin' });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Не удалось отправить файл');
+    await sendFile(file, sendForm.elements.text.value.trim());
     sendForm.elements.text.value = '';
-    renderMessage(data);
-    await loadFriends();
   } catch (error) {
     setSideMessage(error.message);
   } finally {
     fileInput.value = '';
   }
+});
+
+// Голосовое: нажмите, чтобы начать запись, нажмите ещё раз, чтобы отправить
+voiceButton.addEventListener('click', async () => {
+  if (recorder) {
+    recorder.stop();
+    return;
+  }
+  if (!activeUserId) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    setSideMessage('Запись голоса не поддерживается в этом браузере');
+    return;
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    setSideMessage('Нет доступа к микрофону');
+    return;
+  }
+
+  recordChunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.addEventListener('dataavailable', (event) => {
+    if (event.data && event.data.size > 0) recordChunks.push(event.data);
+  });
+  recorder.addEventListener('stop', async () => {
+    stream.getTracks().forEach((track) => track.stop());
+    const type = recorder.mimeType || 'audio/webm';
+    recorder = null;
+    voiceButton.classList.remove('recording');
+    const extension = type.includes('mp4') ? 'm4a' : 'webm';
+    const blob = new Blob(recordChunks, { type });
+    try {
+      await sendFile(new File([blob], `voice.${extension}`, { type }));
+    } catch (error) {
+      setSideMessage(error.message);
+    }
+  });
+
+  recorder.start();
+  voiceButton.classList.add('recording');
 });
 
 addFriendForm.addEventListener('submit', async (event) => {
@@ -346,8 +650,6 @@ logoutButton.addEventListener('click', async (event) => {
   location.replace('login.html');
 });
 
-themeButton.addEventListener('click', () => Theme.toggle());
-
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload();
 });
@@ -364,7 +666,27 @@ async function start() {
     location.replace('login.html');
     return;
   }
+
+  // Администратор после входа попадает в админку; переписку можно открыть по ссылке «Чаты» в админке
+  if (me.isAdmin && !new URLSearchParams(location.search).has('chat')) {
+    location.replace('admin.html');
+    return;
+  }
+  if (me.isAdmin) adminLink.classList.remove('hidden');
+
   meName.textContent = [me.firstName, me.lastName].filter(Boolean).join(' ');
+  applyBackground(me.backgroundId);
+
+  try {
+    settings = await api('/api/settings');
+  } catch (error) {
+    settings = { appName: 'Мессенджер', allowFiles: true, allowCalls: true };
+  }
+  appTitle.textContent = settings.appName;
+  if (!settings.allowFiles) {
+    attachLabel.classList.add('hidden');
+    voiceButton.classList.add('hidden');
+  }
 
   socket = io();
   Calls.init(socket);
@@ -393,9 +715,33 @@ async function start() {
     await loadFriends();
   });
 
-  socket.on('message:deleted', async ({ id }) => {
-    const element = messagesList.querySelector(`[data-id="${id}"]`);
-    if (element) element.remove();
+  // Собеседник прочитал мои сообщения: галочки становятся двойными
+  socket.on('chat:read', ({ userId }) => {
+    if (userId !== activeUserId) return;
+    messagesList.querySelectorAll('.bubble.mine .tick').forEach((tick) => {
+      tick.textContent = '✓✓';
+      tick.classList.add('read');
+    });
+  });
+
+  socket.on('message:edited', ({ id, text, editedAt }) => {
+    const cached = messageCache.get(id);
+    if (cached) {
+      cached.text = text;
+      cached.editedAt = editedAt;
+      cached.edited = true;
+    }
+    updateBubble({ id, text, editedAt });
+  });
+
+  // Отозванные сообщения у собеседника и скрытые у меня исчезают из чата
+  socket.on('message:deleted', async (payload) => {
+    removeMessages(payload.ids || [payload.id]);
+    await loadFriends();
+  });
+
+  socket.on('message:hidden', async (payload) => {
+    removeMessages(payload.ids || []);
     await loadFriends();
   });
 
@@ -403,6 +749,11 @@ async function start() {
     if (userId === activeUserId) closeChat();
     await loadFriends();
   });
+
+  // Статус «в сети» обновляется периодически
+  setInterval(() => {
+    loadFriends().catch(() => {});
+  }, 15000);
 
   await loadFriends();
 }

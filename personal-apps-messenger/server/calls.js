@@ -1,7 +1,8 @@
 const crypto = require('crypto');
-const { db } = require('./database');
+const { db, stamp } = require('./database');
 const { findByUserId } = require('./users');
 const { notifyUser } = require('./push');
+const { publicSettings } = require('./settings');
 
 const CALL_TIMEOUT_MS = 40000;
 const calls = new Map(); // callId -> { callerId, calleeId, accepted }
@@ -40,6 +41,9 @@ function attachCalls(io) {
 
     socket.on('call:invite', async (payload = {}, ack) => {
       try {
+        if (!(await publicSettings()).allowCalls) {
+          return reply(ack, { error: 'Звонки отключены администратором' });
+        }
         const target = await findByUserId(String(payload.to || ''));
         if (!target || target.id === me) {
           return reply(ack, { error: 'Нельзя позвонить этому пользователю' });
@@ -104,6 +108,7 @@ function attachCalls(io) {
     });
 
     socket.on('disconnect', () => {
+      db().run('UPDATE users SET last_seen = ? WHERE id = ?', [stamp(), me]).catch(() => {});
       const callId = busy.get(me);
       if (callId) endCall(io, callId, 'disconnected');
     });

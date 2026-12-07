@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Настройки</title>
+  <script src="scripts/theme.js"></script>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/forms.css">
+  <link rel="stylesheet" href="styles/settings.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0e1621">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Мессенджер">
+</head>
+<body class="settings-page">
+  <div class="settings-wrap">
+    <header class="settings-head glass">
+      <a href="chat.html" class="logout">← Чаты</a>
+      <h1>Настройки</h1>
+      <span></span>
+    </header>
+
+    <section class="settings-card">
+      <h2>Аватар</h2>
+      <div class="avatar-row">
+        <img id="avatarPreview" class="avatar-preview" alt="">
+        <div class="fields">
+          <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp,image/gif">
+          <button type="button" id="avatarBtn" class="secondary">Загрузить аватар</button>
+        </div>
+      </div>
+      <p class="message" id="avatarMessage"></p>
+    </section>
+
+    <section class="settings-card">
+      <h2>Профиль и пароль</h2>
+      <form id="profileForm">
+        <input name="email" type="email" placeholder="Почта" maxlength="128" autocomplete="email" required>
+        <input name="currentPassword" type="password" placeholder="Текущий пароль (обязательно)" autocomplete="current-password" required>
+        <input name="newPassword" type="password" placeholder="Новый пароль (необязательно, от 6 символов)" autocomplete="new-password">
+        <button type="submit">Сохранить</button>
+        <p class="message" id="profileMessage"></p>
+      </form>
+    </section>
+
+    <section class="settings-card">
+      <h2>Фон чата</h2>
+      <div class="bg-grid" id="bgGrid"></div>
+      <p class="message" id="bgMessage"></p>
+    </section>
+
+    <section class="settings-card">
+      <h2>Оформление и уведомления</h2>
+      <div class="fields">
+        <button type="button" id="themeBtn" class="secondary">Светлая / тёмная тема</button>
+        <button type="button" id="notifyBtn" class="secondary">Включить уведомления</button>
+        <p class="message" id="notifyMessage"></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="scripts/api.js"></script>
+  <script src="scripts/push.js"></script>
+  <script src="scripts/settings.js"></script>
+</body>
+</html>

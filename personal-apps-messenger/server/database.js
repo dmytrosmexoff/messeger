@@ -143,6 +143,18 @@ function schemaStatements(dialect) {
       mime_type ${str(128)} NOT NULL,
       file_size INTEGER NOT NULL,
       created_at ${str(19)} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS settings (
+      setting_key ${str(64)} PRIMARY KEY,
+      setting_value ${str(255)} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS backgrounds (
+      id ${idColumn},
+      title ${str(120)} NOT NULL,
+      file_path ${str(512)} NOT NULL,
+      mime_type ${str(64)} NOT NULL,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at ${str(19)} NOT NULL
     )`
   ];
 }
@@ -204,7 +216,12 @@ async function upgradeSchema(conn) {
     ['messages', 'hidden_by_receiver', 'INTEGER NOT NULL DEFAULT 0'],
     ['messages', 'recalled_at', str(19)],
     ['friendships', 'hidden_for_a', 'INTEGER NOT NULL DEFAULT 0'],
-    ['friendships', 'hidden_for_b', 'INTEGER NOT NULL DEFAULT 0']
+    ['friendships', 'hidden_for_b', 'INTEGER NOT NULL DEFAULT 0'],
+    ['users', 'avatar_path', str(512)],
+    ['users', 'background_id', 'INTEGER'],
+    ['messages', 'reply_to_id', 'INTEGER'],
+    ['messages', 'edited_at', str(19)],
+    ['users', 'last_seen', str(19)]
   ];
   for (const [table, column, definition] of columns) {
     if (!(await columnExists(conn, table, column))) {

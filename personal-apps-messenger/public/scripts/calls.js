@@ -1,11 +1,12 @@
 // Аудиозвонки между друзьями: сигналы через Socket.IO, звук напрямую через WebRTC
 const Calls = (() => {
-  let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+  // Публичный STUN-сервер помогает устройствам найти друг друга в обычных сетях
+  const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
   const END_TEXTS = {
     rejected: 'Собеседник отклонил звонок',
     timeout: 'Нет ответа',
     disconnected: 'Связь с собеседником потеряна',
-    ended: ''
+    ended: 'Звонок завершён'
   };
 
   let socket = null;
@@ -13,105 +14,21 @@ const Calls = (() => {
   let localStream = null;
   let callId = null;
   let role = null;
-  let peerName = '';
   let pendingCandidates = [];
-  let ringTimer = null;
-  let ringContext = null;
-  let timerId = null;
-  let startedAt = 0;
-  let micOn = true;
-  let speakerOn = true;
   const ui = {};
-
-  const pad = (n) => String(n).padStart(2, '0');
-
-  function initials(name) {
-    return name.split(' ').filter(Boolean).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
-  }
 
   function setStatus(text) {
     ui.status.textContent = text;
-    if (ui.banner) ui.banner.textContent = (peerName ? peerName + ' · ' : '') + text;
   }
 
-  function openScreen(name, status, incoming) {
+  function showCallBar(name, status) {
     ui.name.textContent = name;
-    ui.avatar.textContent = initials(name);
     setStatus(status);
-    ui.screen.classList.remove('hidden');
-    ui.screen.style.display = 'flex';
-    ui.incoming.classList.toggle('hidden', !incoming);
-    ui.active.classList.toggle('hidden', incoming);
-    ui.banner.classList.remove('hidden');
-    ui.banner.classList.toggle('incoming', incoming);
-  }
-
-  // Мелодия входящего звонка: два коротких тона, повтор каждые 2 секунды
-  function startRinging() {
-    stopRinging();
-    const ring = () => {
-      try {
-        if (!ringContext) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          ringContext = new AudioCtx();
-        }
-        if (ringContext.state === 'suspended') ringContext.resume();
-        [440, 520].forEach((frequency, index) => {
-          const oscillator = ringContext.createOscillator();
-          const gain = ringContext.createGain();
-          oscillator.frequency.value = frequency;
-          gain.gain.value = 0.15;
-          oscillator.connect(gain);
-          gain.connect(ringContext.destination);
-          const start = ringContext.currentTime + index * 0.35;
-          oscillator.start(start);
-          oscillator.stop(start + 0.3);
-        });
-      } catch (error) {
-        // Звук может быть заблокирован браузером до первого нажатия на странице
-      }
-      if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
-    };
-    ring();
-    ringTimer = setInterval(ring, 2000);
-  }
-
-  function stopRinging() {
-    if (ringTimer) {
-      clearInterval(ringTimer);
-      ringTimer = null;
-    }
-    if (ringContext) {
-      ringContext.close().catch(() => {});
-      ringContext = null;
-    }
-    if (navigator.vibrate) navigator.vibrate(0);
-  }
-
-  function startTimer() {
-    stopTimer();
-    startedAt = Date.now();
-    timerId = setInterval(() => {
-      const seconds = Math.floor((Date.now() - startedAt) / 1000);
-      setStatus(`${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`);
-    }, 1000);
-  }
-
-  function stopTimer() {
-    if (timerId) {
-      clearInterval(timerId);
-      timerId = null;
-    }
-  }
-
-  function updateButtons() {
-    ui.mute.innerHTML = micOn ? ICONS.mic : ICONS.micOff;
-    ui.speaker.innerHTML = speakerOn ? ICONS.speaker : ICONS.speakerOff;
+    ui.bar.classList.remove('hidden');
   }
 
   function resetCall() {
-    stopRinging();
-    stopTimer();
+    stopTone();
     if (pc) {
       pc.close();
       pc = null;
@@ -121,17 +38,12 @@ const Calls = (() => {
       localStream = null;
     }
     ui.remote.srcObject = null;
-    ui.remote.muted = false;
-    ui.screen.classList.add('hidden');
-    ui.screen.style.display = '';
-    ui.banner.classList.add('hidden');
+    ui.bar.classList.add('hidden');
+    ui.incoming.classList.add('hidden');
+    ui.mute.textContent = 'Выключить микрофон';
     callId = null;
     role = null;
-    peerName = '';
     pendingCandidates = [];
-    micOn = true;
-    speakerOn = true;
-    updateButtons();
   }
 
   async function getMicrophone() {
@@ -142,7 +54,7 @@ const Calls = (() => {
   }
 
   function createPeer() {
-    pc = new RTCPeerConnection({ iceServers });
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
 
     pc.onicecandidate = (event) => {
@@ -155,10 +67,7 @@ const Calls = (() => {
     };
     pc.onconnectionstatechange = () => {
       if (!pc) return;
-      if (pc.connectionState === 'connected') {
-        stopRinging();
-        startTimer();
-      }
+      if (pc.connectionState === 'connected') setStatus('В разговоре');
       if (pc.connectionState === 'failed') endCall();
     };
   }
@@ -168,6 +77,57 @@ const Calls = (() => {
       await pc.addIceCandidate(candidate);
     }
     pendingCandidates = [];
+  }
+
+  // Звуки: исходящие гудки у звонящего и мелодия у принимающего.
+  // Используются только звуки, без изменения экрана
+  let toneTimer = null;
+  let toneContext = null;
+
+  function playBeep(frequency, when, duration) {
+    const oscillator = toneContext.createOscillator();
+    const gain = toneContext.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.value = 0.12;
+    oscillator.connect(gain);
+    gain.connect(toneContext.destination);
+    oscillator.start(when);
+    oscillator.stop(when + duration);
+  }
+
+  function startTone(type) {
+    stopTone();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      toneContext = new AudioCtx();
+    } catch (error) {
+      return;
+    }
+    if (toneContext.state === 'suspended') toneContext.resume().catch(() => {});
+
+    const cycle = () => {
+      if (!toneContext) return;
+      const now = toneContext.currentTime;
+      if (type === 'incoming') {
+        playBeep(440, now, 0.4);
+        playBeep(520, now + 0.5, 0.4);
+      } else {
+        playBeep(425, now, 1.0);
+      }
+    };
+    cycle();
+    toneTimer = setInterval(cycle, type === 'incoming' ? 2000 : 5000);
+  }
+
+  function stopTone() {
+    if (toneTimer) {
+      clearInterval(toneTimer);
+      toneTimer = null;
+    }
+    if (toneContext) {
+      toneContext.close().catch(() => {});
+      toneContext = null;
+    }
   }
 
   async function startCall(userId, name) {
@@ -183,35 +143,23 @@ const Calls = (() => {
     }
 
     role = 'caller';
-    peerName = name;
-    openScreen(name, 'Вызов…', false);
-    if (!socket || !socket.connected) {
-      setStatus('Нет связи с сервером');
-      console.warn('Звонок: сокет не подключён');
-      return;
-    }
-    // Ждём ответ сервера не дольше 8 секунд, иначе показываем причину
-    socket.timeout(8000).emit('call:invite', { to: userId }, (err, response) => {
-      if (err) {
-        setStatus('Сервер не ответил на вызов');
-        console.warn('Звонок: сервер не ответил', err);
-        return;
-      }
-      if (!response || response.error) {
-        console.warn('Звонок: ошибка сервера', response);
-        alert(response ? response.error : 'Ошибка звонка');
+    showCallBar(name, 'Вызов…');
+    startTone('outgoing');
+    socket.emit('call:invite', { to: userId }, (response) => {
+      if (response.error) {
+        alert(response.error);
         resetCall();
         return;
       }
       callId = response.callId;
-      console.log('Звонок: вызов отправлен', callId);
     });
   }
 
   async function acceptCall() {
     const id = callId;
     if (!id) return;
-    stopRinging();
+    stopTone();
+    ui.incoming.classList.add('hidden');
     try {
       localStream = await getMicrophone();
     } catch (error) {
@@ -221,12 +169,12 @@ const Calls = (() => {
       return;
     }
     role = 'callee';
-    openScreen(peerName, 'Соединение…', false);
+    showCallBar(ui.incomingName.textContent, 'Соединение…');
     socket.emit('call:accept', { callId: id });
   }
 
   function rejectCall() {
-    stopRinging();
+    stopTone();
     if (callId) socket.emit('call:reject', { callId });
     resetCall();
   }
@@ -236,27 +184,15 @@ const Calls = (() => {
     resetCall();
   }
 
-  function toggleMic() {
+  function toggleMute() {
     if (!localStream) return;
-    micOn = !micOn;
-    localStream.getAudioTracks().forEach((track) => { track.enabled = micOn; });
-    updateButtons();
-  }
-
-  function toggleSpeaker() {
-    speakerOn = !speakerOn;
-    ui.remote.muted = !speakerOn;
-    updateButtons();
+    const track = localStream.getAudioTracks()[0];
+    track.enabled = !track.enabled;
+    ui.mute.textContent = track.enabled ? 'Выключить микрофон' : 'Включить микрофон';
   }
 
   function bindSocket(s) {
     socket = s;
-
-    socket.on('connect', () => console.log('Звонок: сокет подключён'));
-    socket.on('connect_error', (error) => {
-      console.warn('Звонок: ошибка подключения к серверу', error.message);
-      if (ui.banner) setStatus('Нет связи с сервером');
-    });
 
     socket.on('call:incoming', ({ callId: id, from }) => {
       if (callId) {
@@ -265,13 +201,15 @@ const Calls = (() => {
       }
       callId = id;
       role = 'callee';
-      peerName = from;
-      openScreen(from, 'Входящий звонок', true);
-      startRinging();
+      ui.incomingName.textContent = from;
+      ui.incoming.classList.remove('hidden');
+      startTone('incoming');
     });
 
+    // Звонящий получил согласие и отправляет предложение
     socket.on('call:accepted', async ({ callId: id }) => {
       if (id !== callId || role !== 'caller') return;
+      stopTone();
       createPeer();
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -309,43 +247,25 @@ const Calls = (() => {
 
     socket.on('call:ended', ({ callId: id, reason }) => {
       if (id !== callId) return;
-      const text = END_TEXTS[reason];
       resetCall();
-      if (text) alert(text);
+      alert(END_TEXTS[reason] || 'Звонок завершён');
     });
   }
 
   function init(s) {
-    ui.banner = document.getElementById('callBanner');
-    ui.banner.addEventListener('click', () => {
-      ui.screen.classList.remove('hidden');
-      ui.screen.style.display = 'flex';
-    });
-    ui.screen = document.getElementById('callScreen');
-    ui.incoming = document.getElementById('incomingActions');
-    ui.active = document.getElementById('activeActions');
-    ui.avatar = document.getElementById('callAvatar');
+    ui.incoming = document.getElementById('incomingCall');
+    ui.incomingName = document.getElementById('incomingName');
+    ui.bar = document.getElementById('callBar');
     ui.name = document.getElementById('callName');
     ui.status = document.getElementById('callStatus');
-    ui.remote = document.getElementById('remoteAudio');
-    ui.accept = document.getElementById('acceptCallBtn');
-    ui.reject = document.getElementById('rejectCallBtn');
     ui.mute = document.getElementById('muteCallBtn');
-    ui.speaker = document.getElementById('speakerBtn');
-    ui.end = document.getElementById('endCallBtn');
+    ui.remote = document.getElementById('remoteAudio');
 
-    ui.accept.innerHTML = ICONS.phone;
-    ui.reject.innerHTML = ICONS.phone;
-    ui.end.innerHTML = ICONS.phone;
-    updateButtons();
+    document.getElementById('acceptCallBtn').addEventListener('click', acceptCall);
+    document.getElementById('rejectCallBtn').addEventListener('click', rejectCall);
+    document.getElementById('endCallBtn').addEventListener('click', endCall);
+    ui.mute.addEventListener('click', toggleMute);
 
-    ui.accept.addEventListener('click', acceptCall);
-    ui.reject.addEventListener('click', rejectCall);
-    ui.end.addEventListener('click', endCall);
-    ui.mute.addEventListener('click', toggleMic);
-    ui.speaker.addEventListener('click', toggleSpeaker);
-
-    api('/api/calls/ice').then((data) => { iceServers = data.iceServers; }).catch(() => {});
     bindSocket(s);
   }
 

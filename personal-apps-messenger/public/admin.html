@@ -4,34 +4,61 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Администрирование</title>
-  <link rel="stylesheet" href="styles/base.css">
-  <link rel="stylesheet" href="styles/admin.css">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0e1621">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Мессенджер">
   <script src="scripts/theme.js"></script>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/forms.css">
+  <link rel="stylesheet" href="styles/admin.css">
+  <link rel="stylesheet" href="styles/settings.css">
 </head>
 <body>
   <header class="topbar glass">
     <h1>Администрирование</h1>
-    <button type="button" class="secondary notify-btn" id="themeBtn">Тема</button>
-    <a href="chat.html" class="logout">Чаты</a>
+    <nav class="tabs">
+      <button type="button" class="tab active" data-tab="users">Пользователи</button>
+      <button type="button" class="tab" data-tab="backgrounds">Фоны чатов</button>
+      <button type="button" class="tab" data-tab="settings">Настройки</button>
+    </nav>
+    <div class="top-actions">
+      <a href="chat.html?chat=1" class="logout">Чаты</a>
+      <button type="button" class="secondary tab" id="themeBtn">Тема</button>
+    </div>
   </header>
+
   <main class="container">
-    <section>
+    <section class="tab-panel" data-panel="users">
       <h2>Заявки на регистрацию</h2>
       <ul class="requests" id="pending"></ul>
-    </section>
-    <section>
       <h2>Все пользователи</h2>
       <ul class="requests" id="all"></ul>
     </section>
+
+    <section class="tab-panel hidden" data-panel="backgrounds">
+      <form id="backgroundForm" class="bg-upload">
+        <input name="title" placeholder="Название фона" maxlength="120">
+        <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required>
+        <button type="submit">Добавить фон</button>
+        <p class="message" id="backgroundMessage"></p>
+      </form>
+      <p class="muted-note">Фото с iPhone в формате HEIC не открываются на компьютере. Сохраните такой файл как JPG.</p>
+      <div class="bg-grid" id="backgroundList"></div>
+    </section>
+
+    <section class="tab-panel hidden" data-panel="settings">
+      <form id="settingsForm" class="settings-form">
+        <label>Название мессенджера
+          <input name="appName" maxlength="40" required>
+        </label>
+        <label class="check"><input type="checkbox" name="registrationOpen"> Регистрация открыта</label>
+        <label class="check"><input type="checkbox" name="requireApproval"> Заявки подтверждает администратор</label>
+        <label class="check"><input type="checkbox" name="allowFiles"> Отправка фото и файлов</label>
+        <label class="check"><input type="checkbox" name="allowCalls"> Аудиозвонки</label>
+        <button type="submit">Сохранить настройки</button>
+        <p class="message" id="settingsMessage"></p>
+      </form>
+    </section>
   </main>
-  <script src="scripts/push.js"></script>
+
   <script src="scripts/api.js"></script>
   <script src="scripts/admin.js"></script>
-  <script>document.getElementById("themeBtn").addEventListener("click", () => Theme.toggle());</script>
 </body>
 </html>

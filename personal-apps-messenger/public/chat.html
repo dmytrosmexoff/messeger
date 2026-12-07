@@ -19,11 +19,11 @@
   <div class="app" id="app">
     <aside class="sidebar glass">
       <header class="sidebar-head">
-        <h1>Чаты</h1>
+        <h1 id="appTitle">Чаты</h1>
         <span class="me" id="meName"></span>
-        <button type="button" class="secondary notify-btn" id="themeBtn">Тема</button>
         <button type="button" class="secondary notify-btn" id="notifyBtn">Уведомления</button>
-        <a href="profile.html" class="logout">Профиль</a>
+        <a href="settings.html" class="logout">Настройки</a>
+        <a href="admin.html" class="logout hidden" id="adminLink">Админка</a>
         <a href="#" class="logout" id="logoutBtn">Выйти</a>
       </header>
       <form id="addFriendForm" class="add-friend">
@@ -39,50 +39,49 @@
         <button type="button" class="back" id="backBtn" aria-label="Назад">←</button>
         <div id="chatHead" class="chat-title"><span class="muted">Выберите чат</span></div>
       </header>
+      <div class="select-bar glass hidden" id="selectBar">
+        <span id="selectCount"></span>
+        <div class="select-actions">
+          <button type="button" class="secondary hidden" id="replyBtn">Ответить</button>
+          <button type="button" class="secondary hidden" id="editBtn">Изменить</button>
+          <button type="button" class="secondary" id="deleteMeBtn">Удалить у меня</button>
+          <button type="button" class="danger-small hidden" id="deleteAllBtn">Удалить у всех</button>
+          <button type="button" class="secondary" id="cancelSelectBtn">Отмена</button>
+        </div>
+      </div>
       <ul class="messages" id="messages"></ul>
       <ul class="emoji-panel hidden" id="emojiPanel"></ul>
+      <div class="context-bar hidden" id="contextBar">
+        <span id="contextText"></span>
+        <button type="button" class="secondary" id="contextCancel">✕</button>
+      </div>
       <form id="sendForm" class="composer hidden">
         <button type="button" class="icon-btn" id="emojiBtn" aria-label="Эмодзи">😊</button>
-        <label class="icon-btn" aria-label="Прикрепить файл">📎<input type="file" id="fileInput" hidden></label>
+        <label class="icon-btn" id="attachLabel" aria-label="Прикрепить файл">📎<input type="file" id="fileInput" hidden></label>
+        <button type="button" class="icon-btn" id="voiceBtn" aria-label="Голосовое сообщение">🎤</button>
         <textarea name="text" rows="1" maxlength="2000" placeholder="Сообщение"></textarea>
         <button type="submit">Отправить</button>
       </form>
     </section>
   </div>
 
-  <div class="call-banner hidden" id="callBanner" role="status"></div>
+  <div class="call-modal hidden" id="incomingCall">
+    <div class="call-card glass">
+      <p class="muted">Входящий звонок</p>
+      <h2 id="incomingName"></h2>
+      <div class="call-actions">
+        <button type="button" class="danger" id="rejectCallBtn">Отклонить</button>
+        <button type="button" id="acceptCallBtn">Принять</button>
+      </div>
+    </div>
+  </div>
 
-  <section class="call-screen hidden" id="callScreen" aria-live="polite">
-    <div class="call-top">
-      <div class="call-avatar-ring"><div class="call-avatar" id="callAvatar"></div></div>
-      <h2 id="callName"></h2>
-      <p id="callStatus"></p>
-    </div>
-    <div class="call-controls hidden" id="incomingActions">
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round accept" id="acceptCallBtn" aria-label="Принять"></button>
-        <span>Принять</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round end" id="rejectCallBtn" aria-label="Отклонить"></button>
-        <span>Отклонить</span>
-      </div>
-    </div>
-    <div class="call-controls hidden" id="activeActions">
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round" id="speakerBtn" aria-label="Звук"></button>
-        <span>Звук</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round" id="muteCallBtn" aria-label="Микрофон"></button>
-        <span>Микрофон</span>
-      </div>
-      <div class="call-btn-wrap">
-        <button type="button" class="call-round end" id="endCallBtn" aria-label="Завершить"></button>
-        <span>Завершить</span>
-      </div>
-    </div>
-  </section>
+  <div class="call-bar glass hidden" id="callBar">
+    <span id="callName"></span>
+    <span class="muted" id="callStatus"></span>
+    <button type="button" class="secondary" id="muteCallBtn">Выключить микрофон</button>
+    <button type="button" class="danger" id="endCallBtn">Завершить</button>
+  </div>
 
   <audio id="remoteAudio" autoplay></audio>
 

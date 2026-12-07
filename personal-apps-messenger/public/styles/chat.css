@@ -436,3 +436,185 @@ body.chat-page {
     display: none;
   }
 }
+
+/* Сообщения начинаются снизу */
+.messages {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: var(--bg);
+}
+
+.messages .spacer {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* Панель выделения */
+.select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.select-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.select-actions button {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.bubble.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.bubble {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bubble-img,
+.bubble-file {
+  user-select: auto;
+}
+
+/* Аватар друга в списке */
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar {
+  overflow: hidden;
+}
+
+/* Статус собеседника */
+.status-text {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-text.online {
+  color: var(--accent);
+}
+
+/* Зелёная точка на аватаре, если друг в сети */
+.avatar {
+  position: relative;
+}
+
+.avatar.online::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #43a047;
+  border: 2px solid var(--bg-deep);
+}
+
+/* Галочки и отметки в пузыре */
+.bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tick {
+  font-size: 12px;
+  letter-spacing: -2px;
+  color: var(--muted);
+}
+
+.tick.read {
+  color: var(--accent);
+}
+
+.edited-mark {
+  font-style: italic;
+}
+
+/* Цитата ответа */
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: rgba(42, 171, 238, 0.1);
+  font-size: 13px;
+}
+
+.quote strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.quote span {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Полоска ответа и редактирования над полем ввода */
+.context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  font-size: 14px;
+  background: var(--panel-glass);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.context-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-bar button {
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+/* Запись голоса */
+#voiceBtn.recording {
+  background: rgba(229, 57, 53, 0.25);
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.5; }
+}
+
+.bubble-audio {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+}

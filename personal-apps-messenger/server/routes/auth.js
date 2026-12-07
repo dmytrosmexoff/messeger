@@ -1,9 +1,15 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
 const { wrap } = require('../async');
 const { db } = require('../database');
 const { createUser, findByUserId, findByEmail, isValidEmail } = require('../users');
 const { currentUser, requireLogin } = require('../middleware');
+const { publicSettings } = require('../settings');
+const media = require('../media');
 
 const router = express.Router();
 
@@ -17,12 +23,57 @@ function publicUser(user) {
   };
 }
 
+// Профиль с настройками: аватар и фон. Если свой фон не выбран, берётся фон по умолчанию
+async function profileOf(user) {
+  const defaults = await db().query('SELECT id FROM backgrounds WHERE is_default = 1 LIMIT 1');
+  const defaultId = defaults[0] ? defaults[0].id : null;
+  return {
+    ...publicUser(user),
+    hasAvatar: !!user.avatar_path,
+    hasOwnBackground: !!user.background_id,
+    backgroundId: user.background_id || defaultId
+  };
+}
+
+const uploadAvatar = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      media.ensureDirs();
+      cb(null, media.AVATAR_DIR);
+    },
+    filename: (req, file, cb) => {
+      cb(null, `${req.user.user_id}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${media.extFor(file.mimetype)}`);
+    }
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!media.extFor(file.mimetype)) {
+      return cb(new Error('Аватар: используйте PNG, JPG, WEBP или GIF'));
+    }
+    cb(null, true);
+  }
+});
+
+function handleAvatarUpload(req, res, next) {
+  uploadAvatar.single('avatar')(req, res, (err) => {
+    if (err) {
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'Аватар больше 2 МБ' : err.message;
+      return res.status(400).json({ error: message });
+    }
+    next();
+  });
+}
+
 router.post('/register', wrap(async (req, res) => {
   const firstName = String(req.body.firstName || '').trim();
   const lastName = String(req.body.lastName || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
+  const settings = await publicSettings();
+  if (!settings.registrationOpen) {
+    return res.status(403).json({ error: 'Регистрация закрыта администратором' });
+  }
   if (!firstName || firstName.length > 64) {
     return res.status(400).json({ error: 'Укажите имя (до 64 символов)' });
   }
@@ -37,11 +88,17 @@ router.post('/register', wrap(async (req, res) => {
   }
 
   try {
-    const userId = await createUser({ firstName, lastName, email, password });
-    res.status(201).json({
-      userId,
-      message: 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
+    const userId = await createUser({
+      firstName,
+      lastName,
+      email,
+      password,
+      status: settings.requireApproval ? 'pending' : 'approved'
     });
+    const message = settings.requireApproval
+      ? 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
+      : 'Аккаунт создан. Войдите по ID и паролю.';
+    res.status(201).json({ userId, message });
   } catch (err) {
     res.status(409).json({ error: err.message });
   }
@@ -77,7 +134,7 @@ router.get('/me', wrap(async (req, res) => {
   if (!user || user.status !== 'approved') {
     return res.status(401).json({ error: 'Не авторизован' });
   }
-  res.json(publicUser(user));
+  res.json(await profileOf(user));
 }));
 
 // Смена почты и пароля: нужен текущий пароль
@@ -101,7 +158,42 @@ router.patch('/profile', requireLogin, wrap(async (req, res) => {
     await db().run('UPDATE users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(newPassword, 10), user.id]);
   }
 
-  res.json(publicUser(await currentUser(req)));
+  res.json(await profileOf(await currentUser(req)));
+}));
+
+// Выбор фона чата. null означает «фон по умолчанию»
+router.patch('/background', requireLogin, wrap(async (req, res) => {
+  const raw = req.body.backgroundId;
+  if (raw === null || raw === undefined || raw === '') {
+    await db().run('UPDATE users SET background_id = NULL WHERE id = ?', [req.user.id]);
+  } else {
+    const id = Number(raw);
+    const rows = await db().query('SELECT id FROM backgrounds WHERE id = ?', [id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Фон не найден' });
+    await db().run('UPDATE users SET background_id = ? WHERE id = ?', [id, req.user.id]);
+  }
+  res.json(await profileOf(await currentUser(req)));
+}));
+
+// Аватар: сохраняется в файлы, в базе только путь
+router.post('/avatar', requireLogin, handleAvatarUpload, wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Выберите картинку' });
+
+  const relPath = path.relative(media.DATA_DIR, req.file.path);
+  const oldPath = req.user.avatar_path;
+  await db().run('UPDATE users SET avatar_path = ? WHERE id = ?', [relPath, req.user.id]);
+  if (oldPath && oldPath !== relPath) media.removeRelative(oldPath);
+
+  res.json(await profileOf(await currentUser(req)));
+}));
+
+router.get('/avatar/:userId', requireLogin, wrap(async (req, res) => {
+  const user = await findByUserId(req.params.userId);
+  if (!user || !user.avatar_path) return res.status(404).json({ error: 'Аватар не найден' });
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.sendFile(path.join(media.DATA_DIR, user.avatar_path));
 }));
 
 module.exports = router;

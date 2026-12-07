@@ -1,5 +1,10 @@
 const pendingList = document.getElementById('pending');
 const allList = document.getElementById('all');
+const backgroundForm = document.getElementById('backgroundForm');
+const backgroundMessage = document.getElementById('backgroundMessage');
+const backgroundList = document.getElementById('backgroundList');
+const settingsForm = document.getElementById('settingsForm');
+const settingsMessage = document.getElementById('settingsMessage');
 
 const STATUS_TEXT = {
   pending: 'ожидает подтверждения',
@@ -13,12 +18,33 @@ function fullName(user) {
 
 function createButton(text, onClick, extraClass = '') {
   const button = document.createElement('button');
+  button.type = 'button';
   button.textContent = text;
   if (extraClass) button.classList.add(extraClass);
   button.addEventListener('click', onClick);
   return button;
 }
 
+function showMessage(element, text, isOk = false) {
+  element.textContent = text;
+  element.style.color = isOk ? 'var(--accent)' : '';
+}
+
+// ----- Вкладки -----
+document.querySelectorAll('.tab[data-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab[data-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('[data-panel]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.panel !== tab.dataset.tab);
+    });
+    if (tab.dataset.tab === 'backgrounds') loadBackgrounds();
+    if (tab.dataset.tab === 'settings') loadSettings();
+  });
+});
+
+document.getElementById('themeBtn').addEventListener('click', () => Theme.toggle());
+
+// ----- Пользователи -----
 async function changeStatus(userId, action) {
   await api(`/api/admin/users/${userId}/${action}`, 'POST');
   loadUsers();
@@ -27,7 +53,7 @@ async function changeStatus(userId, action) {
 async function resetPassword(user) {
   if (!confirm(`Сбросить пароль для ${fullName(user)} (ID ${user.user_id})?`)) return;
   const result = await api(`/api/admin/users/${user.user_id}/reset-password`, 'POST');
-  alert(`Временный пароль для ID ${user.user_id}: ${result.password}\nПередайте его пользователю. Он сможет сменить пароль в профиле.`);
+  alert(`Временный пароль для ID ${user.user_id}: ${result.password}\nПередайте его пользователю. Он сможет сменить пароль в настройках.`);
 }
 
 function renderUser(user) {
@@ -75,5 +101,101 @@ async function loadUsers() {
   renderList(pendingList, users.filter((u) => u.status === 'pending'), 'Новых заявок нет');
   renderList(allList, users, 'Пользователей пока нет');
 }
+
+// ----- Фоны чатов -----
+function makeBackgroundCard(bg) {
+  const card = document.createElement('div');
+  card.className = 'bg-option' + (bg.isDefault ? ' selected' : '');
+
+  const img = document.createElement('img');
+  img.src = `/api/backgrounds/${bg.id}/file`;
+  img.alt = bg.title;
+  img.addEventListener('error', () => { img.style.display = 'none'; });
+  card.append(img);
+
+  const label = document.createElement('span');
+  label.textContent = bg.isDefault ? `${bg.title} (по умолчанию)` : bg.title;
+  card.append(label);
+
+  card.addEventListener('click', async () => {
+    const actions = [];
+    if (!bg.isDefault) actions.push('Сделать фоном по умолчанию');
+    actions.push('Удалить');
+    const choice = prompt(`Фон «${bg.title}». Введите номер действия:\n1 — ${actions[0]}${actions[1] ? '\n2 — ' + actions[1] : ''}`);
+    try {
+      if (choice === '1' && !bg.isDefault) {
+        await api(`/api/admin/backgrounds/${bg.id}/default`, 'PUT');
+      } else if ((choice === '2' && !bg.isDefault) || (choice === '1' && bg.isDefault)) {
+        if (!confirm(`Удалить фон «${bg.title}»?`)) return;
+        await api(`/api/admin/backgrounds/${bg.id}`, 'DELETE');
+      } else {
+        return;
+      }
+      loadBackgrounds();
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+  return card;
+}
+
+async function loadBackgrounds() {
+  const list = await api('/api/admin/backgrounds');
+  backgroundList.replaceChildren();
+  if (list.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'muted-note';
+    empty.textContent = 'Фонов пока нет. Добавьте первый выше.';
+    backgroundList.append(empty);
+    return;
+  }
+  list.forEach((bg) => backgroundList.append(makeBackgroundCard(bg)));
+}
+
+backgroundForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(backgroundForm);
+  if (!form.get('file') || !form.get('file').name) {
+    showMessage(backgroundMessage, 'Выберите файл');
+    return;
+  }
+  try {
+    const response = await fetch('/api/admin/backgrounds', { method: 'POST', body: form, credentials: 'same-origin' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Не удалось добавить фон');
+    backgroundForm.reset();
+    showMessage(backgroundMessage, 'Фон добавлен', true);
+    loadBackgrounds();
+  } catch (error) {
+    showMessage(backgroundMessage, error.message);
+  }
+});
+
+// ----- Настройки мессенджера -----
+async function loadSettings() {
+  const settings = await api('/api/admin/settings');
+  settingsForm.elements.appName.value = settings.appName;
+  settingsForm.elements.registrationOpen.checked = settings.registrationOpen;
+  settingsForm.elements.requireApproval.checked = settings.requireApproval;
+  settingsForm.elements.allowFiles.checked = settings.allowFiles;
+  settingsForm.elements.allowCalls.checked = settings.allowCalls;
+}
+
+settingsForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const body = {
+    appName: settingsForm.elements.appName.value.trim(),
+    registrationOpen: settingsForm.elements.registrationOpen.checked,
+    requireApproval: settingsForm.elements.requireApproval.checked,
+    allowFiles: settingsForm.elements.allowFiles.checked,
+    allowCalls: settingsForm.elements.allowCalls.checked
+  };
+  try {
+    await api('/api/admin/settings', 'PUT', body);
+    showMessage(settingsMessage, 'Настройки сохранены', true);
+  } catch (error) {
+    showMessage(settingsMessage, error.message);
+  }
+});
 
 loadUsers();

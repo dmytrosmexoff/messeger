@@ -3,6 +3,14 @@ const registerMessage = document.getElementById('message');
 const resultBlock = document.getElementById('result');
 const newIdText = document.getElementById('newId');
 
+// Если регистрация закрыта администратором, форма не показывается
+api('/api/settings').then((settings) => {
+  if (!settings.registrationOpen) {
+    registerForm.classList.add('hidden');
+    registerMessage.textContent = 'Регистрация закрыта администратором';
+  }
+}).catch(() => {});
+
 registerForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   registerMessage.textContent = '';

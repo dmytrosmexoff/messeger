@@ -17,6 +17,8 @@ const messagesRoutes = require('./routes/messages');
 const filesRoutes = require('./routes/files');
 const pushRoutes = require('./routes/push');
 const iceRoutes = require('./routes/ice');
+const settingsRoutes = require('./routes/settings');
+const backgroundRoutes = require('./routes/backgrounds');
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const sessionMiddleware = session({
@@ -65,6 +67,8 @@ app.use('/api/messages', messagesRoutes);
 app.use('/api/files', filesRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/calls', iceRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/backgrounds', backgroundRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

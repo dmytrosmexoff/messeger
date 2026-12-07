@@ -8,7 +8,8 @@ const router = express.Router();
 router.use(requireLogin);
 
 // Картинки открываются в чате, остальное скачивается
-const INLINE_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+const INLINE_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp',
+  'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a'];
 
 router.get('/:id', wrap(async (req, res) => {
   const me = req.session.userId;
