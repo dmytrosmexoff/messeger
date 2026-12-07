@@ -5,7 +5,7 @@
 ## Структура
 
 - `umbrel-app-store.yml` — описание магазина
-- `apps/personal-apps-messenger/` — всё приложение:
+- `personal-apps-messenger/` — всё приложение:
   - код мессенджера (`server/`, `public/`, `package.json`, `Dockerfile`)
   - описание для Umbrel (`umbrel-app.yml`, `docker-compose.yml`, `icon.svg`)
 - `.github/workflows/docker.yml` — сборка образа в GitHub Container Registry
@@ -13,7 +13,7 @@
 
 ## Запуск без Docker
 
-    cd apps/personal-apps-messenger
+    cd personal-apps-messenger
     npm install
     ADMIN_LOGIN=admin ADMIN_PASSWORD=ваш_пароль npm start
 

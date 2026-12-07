@@ -13,7 +13,7 @@
 
 ## Запуск без Docker
 
-    cd apps/personal-apps-messenger
+    cd personal-apps-messenger
     npm install
     npm start
 
@@ -27,6 +27,6 @@
 ## Структура
 
 - `umbrel-app-store.yml` — описание магазина
-- `apps/personal-apps-messenger/` — приложение и описание для Umbrel
+- `personal-apps-messenger/` — приложение и описание для Umbrel
 - `.github/workflows/docker.yml` — сборка образа
 - `publish.sh` — загрузка репозитория на GitHub и выпуск версии
