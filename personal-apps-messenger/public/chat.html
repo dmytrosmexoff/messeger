@@ -3,10 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Мессенджер</title>
+  <title>Чаты</title>
   <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/forms.css">
+  <link rel="stylesheet" href="styles/chat.css">
 </head>
-<body class="centered">
-  <p class="muted">Переписка появится на следующем этапе.</p>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar glass">
+      <header class="sidebar-head">
+        <h1>Чаты</h1>
+        <span class="me" id="meName"></span>
+        <a href="#" class="logout" id="logoutBtn">Выйти</a>
+      </header>
+      <form id="addFriendForm" class="add-friend">
+        <input name="userId" inputmode="numeric" maxlength="7" placeholder="ID друга (7 цифр)" required>
+        <button type="submit">Добавить</button>
+      </form>
+      <p class="message side-message" id="sideMessage"></p>
+      <ul class="friends" id="friends"></ul>
+    </aside>
+
+    <section class="chat-area">
+      <header class="chat-head glass">
+        <button type="button" class="back" id="backBtn" aria-label="Назад">←</button>
+        <div id="chatHead" class="chat-title"><span class="muted">Выберите чат</span></div>
+      </header>
+      <ul class="messages" id="messages"></ul>
+      <form id="sendForm" class="composer hidden">
+        <textarea name="text" rows="1" maxlength="2000" placeholder="Сообщение"></textarea>
+        <button type="submit">Отправить</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="scripts/api.js"></script>
+  <script src="scripts/chat.js"></script>
 </body>
 </html>

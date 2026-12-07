@@ -1,17 +1,19 @@
 const path = require('path');
+const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
+const { Server } = require('socket.io');
 const { isSetupDone } = require('./setup');
+const { currentUser } = require('./middleware');
 const setupRoutes = require('./routes/setup');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
+const friendsRoutes = require('./routes/friends');
+const messagesRoutes = require('./routes/messages');
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-
-const app = express();
-app.use(express.json());
-app.use(session({
+const sessionMiddleware = session({
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
@@ -20,7 +22,11 @@ app.use(session({
     sameSite: 'lax',
     maxAge: 1000 * 60 * 60 * 24 * 30
   }
-}));
+});
+
+const app = express();
+app.use(express.json());
+app.use(sessionMiddleware);
 
 // До первоначальной настройки пускаем только страницу настройки
 app.use((req, res, next) => {
@@ -33,12 +39,34 @@ app.use((req, res, next) => {
   next();
 });
 
+
+// Уже вошедшего пользователя не пускаем на страницы входа и регистрации
+const AUTH_PAGES = ['/', '/index.html', '/login.html', '/register.html'];
+app.use((req, res, next) => {
+  if (!AUTH_PAGES.includes(req.path)) return next();
+  const user = currentUser(req);
+  if (!user || user.status !== 'approved') return next();
+  res.redirect(user.is_admin ? '/admin.html' : '/chat.html');
+});
+
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/api/setup', setupRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/friends', friendsRoutes);
+app.use('/api/messages', messagesRoutes);
+
+const server = http.createServer(app);
+const io = new Server(server);
+io.engine.use(sessionMiddleware);
+io.on('connection', (socket) => {
+  const userId = socket.request.session && socket.request.session.userId;
+  if (!userId) return socket.disconnect(true);
+  socket.join(`user:${userId}`);
+});
+app.set('io', io);
 
 const PORT = 7850;
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`Сервер запущен: http://localhost:${PORT}`);
 });

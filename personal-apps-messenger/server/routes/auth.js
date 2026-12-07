@@ -1,6 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { createUser, findByUserId } = require('../users');
+const { createUser, findByUserId, findByEmail, isValidEmail } = require('../users');
 const { currentUser } = require('../middleware');
 
 const router = express.Router();
@@ -10,6 +10,7 @@ function publicUser(user) {
     userId: user.user_id,
     firstName: user.first_name,
     lastName: user.last_name || '',
+    email: user.email,
     isAdmin: !!user.is_admin
   };
 }
@@ -17,6 +18,7 @@ function publicUser(user) {
 router.post('/register', (req, res) => {
   const firstName = String(req.body.firstName || '').trim();
   const lastName = String(req.body.lastName || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
   if (!firstName || firstName.length > 64) {
@@ -25,24 +27,38 @@ router.post('/register', (req, res) => {
   if (lastName.length > 64) {
     return res.status(400).json({ error: 'Фамилия слишком длинная' });
   }
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Укажите корректную почту' });
+  }
   if (password.length < 6) {
     return res.status(400).json({ error: 'Пароль должен быть не короче 6 символов' });
   }
 
-  const userId = createUser({ firstName, lastName, password });
-  res.status(201).json({
-    userId,
-    message: 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
-  });
+  try {
+    const userId = createUser({ firstName, lastName, email, password });
+    res.status(201).json({
+      userId,
+      message: 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
+    });
+  } catch (err) {
+    res.status(409).json({ error: err.message });
+  }
 });
 
+// Вход по ID или по почте
 router.post('/login', (req, res) => {
-  const userId = String(req.body.userId || '').trim();
+  const login = String(req.body.login || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  const user = /^\d{7}$/.test(userId) ? findByUserId(userId) : null;
+
+  let user = null;
+  if (login.includes('@')) {
+    user = findByEmail(login);
+  } else if (/^\d{7}$/.test(login)) {
+    user = findByUserId(login);
+  }
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).json({ error: 'Неверный ID или пароль' });
+    return res.status(401).json({ error: 'Неверный ID, почта или пароль' });
   }
   if (user.status === 'pending') {
     return res.status(403).json({ error: 'Аккаунт ещё не подтверждён администратором' });

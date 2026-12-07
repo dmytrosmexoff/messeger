@@ -12,6 +12,7 @@ registerForm.addEventListener('submit', async (event) => {
     const result = await api('/api/auth/register', 'POST', {
       firstName: form.get('firstName'),
       lastName: form.get('lastName'),
+      email: form.get('email'),
       password: form.get('password')
     });
     newIdText.textContent = result.userId;

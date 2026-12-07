@@ -1,7 +1,7 @@
 const express = require('express');
 const { isSetupDone, saveSetup } = require('../setup');
 const { testConnection } = require('../external-db');
-const { createUser } = require('../users');
+const { createUser, isValidEmail } = require('../users');
 
 const router = express.Router();
 const STORAGES = ['sqlite', 'mysql', 'postgres'];
@@ -62,6 +62,7 @@ router.post('/init', async (req, res) => {
 
     const firstName = String(req.body.firstName || '').trim();
     const lastName = String(req.body.lastName || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
 
     if (!firstName || firstName.length > 64) {
@@ -70,6 +71,9 @@ router.post('/init', async (req, res) => {
     if (lastName.length > 64) {
       return res.status(400).json({ error: 'Фамилия слишком длинная' });
     }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Укажите корректную почту администратора' });
+    }
     if (password.length < 6) {
       return res.status(400).json({ error: 'Пароль должен быть не короче 6 символов' });
     }
@@ -77,6 +81,7 @@ router.post('/init', async (req, res) => {
     const userId = createUser({
       firstName,
       lastName,
+      email,
       password,
       status: 'approved',
       isAdmin: true

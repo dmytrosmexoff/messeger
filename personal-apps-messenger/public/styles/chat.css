@@ -1,0 +1,275 @@
+.app {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Список чатов */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.sidebar-head h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.me {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout {
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.add-friend {
+  flex-direction: row;
+  gap: 8px;
+  padding: 0 12px 10px;
+}
+
+.add-friend input {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-friend button {
+  padding: 0 14px;
+}
+
+.side-message {
+  padding: 0 14px;
+  text-align: left;
+}
+
+.friends {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.friend:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.friend.active {
+  background: rgba(42, 171, 238, 0.18);
+}
+
+.friend.empty {
+  cursor: default;
+  color: var(--muted);
+  justify-content: center;
+  font-size: 14px;
+}
+
+.avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #f0a06c, #d9734f);
+}
+
+.friend-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.friend-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.friend-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.friend-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.friend-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Переписка */
+.chat-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.chat-title {
+  font-weight: 600;
+}
+
+.back {
+  display: none;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.messages {
+  flex: 1;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--bg-deep);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.bubble.mine {
+  align-self: flex-end;
+  background: #2b5278;
+}
+
+.bubble-time {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.composer {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--panel-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+
+.composer button {
+  padding: 10px 16px;
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+}
+
+/* Мобильная версия: одна панель за раз */
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-area {
+    display: none;
+  }
+
+  .app.show-chat .sidebar {
+    display: none;
+  }
+
+  .app.show-chat .chat-area {
+    display: flex;
+  }
+
+  .app.show-chat .back {
+    display: inline-block;
+  }
+}

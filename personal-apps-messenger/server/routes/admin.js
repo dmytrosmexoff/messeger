@@ -7,10 +7,9 @@ router.use(requireAdmin);
 
 const ACTIONS = { approve: 'approved', reject: 'rejected' };
 
-// Все пользователи и заявки
 router.get('/users', (req, res) => {
   const rows = db.prepare(`
-    SELECT user_id, first_name, last_name, status, is_admin, created_at
+    SELECT user_id, first_name, last_name, email, status, is_admin, created_at
     FROM users
     ORDER BY created_at DESC
   `).all();

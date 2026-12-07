@@ -28,7 +28,7 @@ function renderUser(user, withActions) {
   const meta = document.createElement('span');
   name.textContent = fullName(user) + (user.is_admin ? ' (админ)' : '');
   meta.className = 'meta';
-  meta.textContent = `ID ${user.user_id} · ${STATUS_TEXT[user.status]}`;
+  meta.textContent = `ID ${user.user_id} · ${user.email} · ${STATUS_TEXT[user.status]}`;
   info.append(name, meta);
   item.append(info);
 

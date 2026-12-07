@@ -13,6 +13,7 @@
     <form id="registerForm">
       <input name="firstName" placeholder="Имя" maxlength="64" required>
       <input name="lastName" placeholder="Фамилия (необязательно)" maxlength="64">
+      <input name="email" type="email" placeholder="Почта" maxlength="128" autocomplete="email" required>
       <input name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
       <button type="submit">Отправить заявку</button>
       <p class="message" id="message"></p>
@@ -20,7 +21,7 @@
     <div id="result" class="result hidden">
       <p>Заявка отправлена. Ваш ID для входа:</p>
       <p class="user-id" id="newId"></p>
-      <p class="muted">Сохраните ID. Вход станет доступен после подтверждения администратором.</p>
+      <p class="muted">Сохраните ID. Войти можно по ID или почте после подтверждения администратором.</p>
     </div>
     <p class="link">Уже есть аккаунт? <a href="login.html">Войти</a></p>
   </main>

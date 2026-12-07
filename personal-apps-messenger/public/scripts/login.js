@@ -8,7 +8,7 @@ loginForm.addEventListener('submit', async (event) => {
   const form = new FormData(loginForm);
   try {
     const user = await api('/api/auth/login', 'POST', {
-      userId: form.get('userId'),
+      login: form.get('login'),
       password: form.get('password')
     });
     location.href = user.isAdmin ? 'admin.html' : 'chat.html';
