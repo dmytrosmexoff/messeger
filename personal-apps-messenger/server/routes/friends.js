@@ -1,8 +1,9 @@
 const express = require('express');
 const { wrap } = require('../async');
-const { db, stamp } = require('../database');
+const { db, conversationKey } = require('../database');
 const { requireLogin } = require('../middleware');
 const { findByUserId } = require('../users');
+const friendships = require('../friendships');
 
 const router = express.Router();
 router.use(requireLogin);
@@ -14,27 +15,31 @@ function publicFriend(user) {
   };
 }
 
+// Список друзей: скрытые для меня не показываются
 router.get('/', wrap(async (req, res) => {
   const me = req.session.userId;
   const friends = await db().query(`
     SELECT u.id, u.user_id, u.first_name, u.last_name
     FROM friendships f
     JOIN users u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END
-    WHERE ? IN (f.user_a, f.user_b)
+    WHERE (f.user_a = ? AND f.hidden_for_a = 0) OR (f.user_b = ? AND f.hidden_for_b = 0)
     ORDER BY u.first_name
-  `, [me, me]);
+  `, [me, me, me]);
 
   const result = [];
   for (const friend of friends) {
+    const key = conversationKey(me, friend.id);
     const last = await db().query(`
-      SELECT text, created_at FROM messages
-      WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
-      ORDER BY id DESC LIMIT 1
-    `, [me, friend.id, friend.id, me]);
+      SELECT m.text, m.created_at FROM messages m
+      WHERE m.conversation_key = ? AND m.recalled_at IS NULL
+        AND ((m.sender_id = ? AND m.hidden_by_sender = 0) OR (m.receiver_id = ? AND m.hidden_by_receiver = 0))
+      ORDER BY m.id DESC LIMIT 1
+    `, [key, me, me]);
     const unread = await db().query(`
-      SELECT COUNT(*) AS n FROM messages
-      WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL
-    `, [friend.id, me]);
+      SELECT COUNT(*) AS n FROM messages m
+      WHERE m.conversation_key = ? AND m.receiver_id = ? AND m.read_at IS NULL
+        AND m.recalled_at IS NULL AND m.hidden_by_receiver = 0
+    `, [key, me]);
 
     result.push({
       ...publicFriend(friend),
@@ -46,6 +51,7 @@ router.get('/', wrap(async (req, res) => {
   res.json(result);
 }));
 
+// Добавление по ID. Если дружба была скрыта, она возвращается в список
 router.post('/', wrap(async (req, res) => {
   const me = req.session.userId;
   const target = await findByUserId(String(req.body.userId || '').trim());
@@ -57,12 +63,8 @@ router.post('/', wrap(async (req, res) => {
     return res.status(400).json({ error: 'Нельзя добавить самого себя' });
   }
 
-  const a = Math.min(me, target.id);
-  const b = Math.max(me, target.id);
-  const exists = await db().query('SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ?', [a, b]);
-  if (exists.length === 0) {
-    await db().run('INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)', [a, b, stamp()]);
-  }
+  await friendships.ensureFriendship(me, target.id);
+  await friendships.setHiddenForMe(me, target.id, false);
   res.status(201).json(publicFriend(target));
 }));
 

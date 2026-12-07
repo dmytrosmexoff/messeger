@@ -185,13 +185,26 @@ const Calls = (() => {
     role = 'caller';
     peerName = name;
     openScreen(name, 'Вызов…', false);
-    socket.emit('call:invite', { to: userId }, (response) => {
-      if (response.error) {
-        alert(response.error);
+    if (!socket || !socket.connected) {
+      setStatus('Нет связи с сервером');
+      console.warn('Звонок: сокет не подключён');
+      return;
+    }
+    // Ждём ответ сервера не дольше 8 секунд, иначе показываем причину
+    socket.timeout(8000).emit('call:invite', { to: userId }, (err, response) => {
+      if (err) {
+        setStatus('Сервер не ответил на вызов');
+        console.warn('Звонок: сервер не ответил', err);
+        return;
+      }
+      if (!response || response.error) {
+        console.warn('Звонок: ошибка сервера', response);
+        alert(response ? response.error : 'Ошибка звонка');
         resetCall();
         return;
       }
       callId = response.callId;
+      console.log('Звонок: вызов отправлен', callId);
     });
   }
 
@@ -238,6 +251,12 @@ const Calls = (() => {
 
   function bindSocket(s) {
     socket = s;
+
+    socket.on('connect', () => console.log('Звонок: сокет подключён'));
+    socket.on('connect_error', (error) => {
+      console.warn('Звонок: ошибка подключения к серверу', error.message);
+      if (ui.banner) setStatus('Нет связи с сервером');
+    });
 
     socket.on('call:incoming', ({ callId: id, from }) => {
       if (callId) {

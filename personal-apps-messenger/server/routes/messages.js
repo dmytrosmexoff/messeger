@@ -2,10 +2,11 @@ const express = require('express');
 const fs = require('fs');
 const multer = require('multer');
 const { wrap } = require('../async');
-const { db, stamp } = require('../database');
+const { db, stamp, conversationKey } = require('../database');
 const { requireLogin } = require('../middleware');
 const { findByUserId } = require('../users');
 const { notifyUser } = require('../push');
+const friendships = require('../friendships');
 const files = require('../files');
 
 const router = express.Router();
@@ -48,6 +49,9 @@ const MESSAGE_SELECT = `
   LEFT JOIN attachments a ON a.message_id = m.id
 `;
 
+// Сообщение видно пользователю, если оно не отозвано и не скрыто именно для него
+const VISIBLE_FOR = `m.recalled_at IS NULL AND ((m.sender_id = ? AND m.hidden_by_sender = 0) OR (m.receiver_id = ? AND m.hidden_by_receiver = 0))`;
+
 function toMessage(row) {
   return {
     id: row.id,
@@ -64,12 +68,6 @@ function toMessage(row) {
 async function loadMessage(id) {
   const rows = await db().query(`${MESSAGE_SELECT} WHERE m.id = ?`, [id]);
   return rows[0] ? toMessage(rows[0]) : null;
-}
-
-async function areFriends(a, b) {
-  const rows = await db().query('SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ?',
-    [Math.min(a, b), Math.max(a, b)]);
-  return rows.length > 0;
 }
 
 function emitPair(io, a, b, event, payload) {
@@ -90,32 +88,32 @@ async function deliver(req, friend, message, notifyBody) {
   }
 }
 
-// История переписки
+// История переписки: только видимые для текущего пользователя сообщения
 router.get('/:userId', wrap(async (req, res) => {
   const me = req.session.userId;
   const friend = await findByUserId(req.params.userId);
-  if (!friend || !(await areFriends(me, friend.id))) {
+  if (!friend || !(await friendships.areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
 
   const rows = await db().query(`
     ${MESSAGE_SELECT}
-    WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
+    WHERE m.conversation_key = ? AND ${VISIBLE_FOR}
     ORDER BY m.id DESC LIMIT 200
-  `, [me, friend.id, friend.id, me]);
+  `, [conversationKey(me, friend.id), me, me]);
   res.json(rows.reverse().map(toMessage));
 }));
 
 router.post('/read/:userId', wrap(async (req, res) => {
   const me = req.session.userId;
   const friend = await findByUserId(req.params.userId);
-  if (!friend || !(await areFriends(me, friend.id))) {
+  if (!friend || !(await friendships.areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
 
   await db().run(
-    'UPDATE messages SET read_at = ? WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL',
-    [stamp(), friend.id, me]
+    'UPDATE messages SET read_at = ? WHERE conversation_key = ? AND sender_id = ? AND receiver_id = ? AND read_at IS NULL',
+    [stamp(), conversationKey(me, friend.id), friend.id, me]
   );
   res.json({ ok: true });
 }));
@@ -126,7 +124,7 @@ router.post('/', wrap(async (req, res) => {
   const text = String(req.body.text || '').trim();
   const friend = await findByUserId(String(req.body.to || ''));
 
-  if (!friend || !(await areFriends(me, friend.id))) {
+  if (!friend || !(await friendships.areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
   if (!text || text.length > 2000) {
@@ -134,9 +132,11 @@ router.post('/', wrap(async (req, res) => {
   }
 
   const id = await db().insert(
-    'INSERT INTO messages (sender_id, receiver_id, text, created_at) VALUES (?, ?, ?, ?)',
-    [me, friend.id, text, stamp()]
+    'INSERT INTO messages (sender_id, receiver_id, conversation_key, text, created_at) VALUES (?, ?, ?, ?, ?)',
+    [me, friend.id, conversationKey(me, friend.id), text, stamp()]
   );
+  await friendships.showForBoth(me, friend.id);
+
   const message = await loadMessage(id);
   deliver(req, friend, message, text.slice(0, 120)).catch((err) => console.error(err));
   res.status(201).json(message);
@@ -150,31 +150,29 @@ router.post('/file', uploadFile, wrap(async (req, res) => {
   const friend = await findByUserId(String(req.body.to || ''));
   const text = String(req.body.text || '').trim();
   const relPath = files.relativePath(req.file.path);
-  const reject = (status, error) => {
-    files.removeFile(relPath);
-    return res.status(status).json({ error });
-  };
+  const reject = (status, error) => res.status(status).json({ error });
 
-  if (!friend || !(await areFriends(me, friend.id))) return reject(403, 'Этот пользователь нет в друзьях');
+  if (!friend || !(await friendships.areFriends(me, friend.id))) return reject(403, 'Этот пользователь нет в друзьях');
   if (text.length > 2000) return reject(400, 'Подпись слишком длинная');
 
   const createdAt = stamp();
   const originalName = fixName(req.file.originalname);
   const messageId = await db().insert(
-    'INSERT INTO messages (sender_id, receiver_id, text, created_at) VALUES (?, ?, ?, ?)',
-    [me, friend.id, text, createdAt]
+    'INSERT INTO messages (sender_id, receiver_id, conversation_key, text, created_at) VALUES (?, ?, ?, ?, ?)',
+    [me, friend.id, conversationKey(me, friend.id), text, createdAt]
   );
   await db().run(
     'INSERT INTO attachments (message_id, file_path, original_name, mime_type, file_size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     [messageId, relPath, originalName, req.file.mimetype || 'application/octet-stream', req.file.size, createdAt]
   );
+  await friendships.showForBoth(me, friend.id);
 
   const message = await loadMessage(messageId);
   deliver(req, friend, message, '📎 ' + originalName).catch((err) => console.error(err));
   res.status(201).json(message);
 }));
 
-// Удалить своё сообщение у обоих собеседников
+// «Удалить у всех»: сообщение отзывается, но остаётся в базе с меткой времени
 router.delete('/:id', wrap(async (req, res) => {
   const me = req.session.userId;
   const id = Number(req.params.id);
@@ -184,43 +182,29 @@ router.delete('/:id', wrap(async (req, res) => {
     return res.status(404).json({ error: 'Сообщение не найдено' });
   }
 
-  const attachments = await db().query('SELECT file_path FROM attachments WHERE message_id = ?', [id]);
-  attachments.forEach((a) => files.removeFile(a.file_path));
-  await db().run('DELETE FROM attachments WHERE message_id = ?', [id]);
-  await db().run('DELETE FROM messages WHERE id = ?', [id]);
-
+  await db().run('UPDATE messages SET recalled_at = ? WHERE id = ? AND recalled_at IS NULL', [stamp(), id]);
   emitPair(req.app.get('io'), me, message.receiver_id, 'message:deleted', { id });
   res.json({ ok: true });
 }));
 
-// Удалить чат: переписка, файлы и дружба у обоих собеседников
+// «Удалить чат»: переписка скрывается только для меня, у собеседника остаётся
 router.delete('/chat/:userId', wrap(async (req, res) => {
   const me = req.session.userId;
   const friend = await findByUserId(req.params.userId);
-  if (!friend || !(await areFriends(me, friend.id))) {
+  if (!friend || !(await friendships.areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
 
-  const pairWhere = '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)';
-  const params = [me, friend.id, friend.id, me];
-
-  const attachments = await db().query(`
-    SELECT a.file_path FROM attachments a
-    JOIN messages m ON m.id = a.message_id
-    WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
-  `, params);
-  attachments.forEach((a) => files.removeFile(a.file_path));
-
-  await db().run(`DELETE FROM attachments WHERE message_id IN (SELECT id FROM messages WHERE ${pairWhere})`, params);
-  await db().run(`DELETE FROM messages WHERE ${pairWhere}`, params);
-  await db().run('DELETE FROM friendships WHERE user_a = ? AND user_b = ?',
-    [Math.min(me, friend.id), Math.max(me, friend.id)]);
+  await db().run(`
+    UPDATE messages SET
+      hidden_by_sender = CASE WHEN sender_id = ? THEN 1 ELSE hidden_by_sender END,
+      hidden_by_receiver = CASE WHEN receiver_id = ? THEN 1 ELSE hidden_by_receiver END
+    WHERE conversation_key = ?
+  `, [me, me, conversationKey(me, friend.id)]);
+  await friendships.setHiddenForMe(me, friend.id, true);
 
   const io = req.app.get('io');
-  if (io) {
-    io.to(`user:${me}`).emit('chat:deleted', { userId: friend.user_id });
-    io.to(`user:${friend.id}`).emit('chat:deleted', { userId: req.user.user_id });
-  }
+  if (io) io.to(`user:${me}`).emit('chat:deleted', { userId: friend.user_id });
   res.json({ ok: true });
 }));
 

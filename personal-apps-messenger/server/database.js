@@ -170,11 +170,75 @@ async function renumberSqliteUsers(conn) {
   }
 }
 
+
+// Ключ переписки для пары пользователей: всегда "меньший-больший", например "3-7"
+function conversationKey(a, b) {
+  return `${Math.min(a, b)}-${Math.max(a, b)}`;
+}
+
+async function columnExists(conn, table, column) {
+  if (conn.dialect === 'sqlite') {
+    const rows = await conn.query(`PRAGMA table_info(${table})`);
+    return rows.some((r) => r.name === column);
+  }
+  if (conn.dialect === 'mysql') {
+    const rows = await conn.query(
+      'SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?',
+      [table, column]
+    );
+    return Number(rows[0].n) > 0;
+  }
+  const rows = await conn.query(
+    'SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = ?',
+    [table, column]
+  );
+  return rows.length > 0;
+}
+
+// Добавляет новые поля и индексы в уже существующие таблицы, ничего не удаляя
+async function upgradeSchema(conn) {
+  const str = (n) => (conn.dialect === 'mysql' ? `VARCHAR(${n})` : 'TEXT');
+  const columns = [
+    ['messages', 'conversation_key', str(32)],
+    ['messages', 'hidden_by_sender', 'INTEGER NOT NULL DEFAULT 0'],
+    ['messages', 'hidden_by_receiver', 'INTEGER NOT NULL DEFAULT 0'],
+    ['messages', 'recalled_at', str(19)],
+    ['friendships', 'hidden_for_a', 'INTEGER NOT NULL DEFAULT 0'],
+    ['friendships', 'hidden_for_b', 'INTEGER NOT NULL DEFAULT 0']
+  ];
+  for (const [table, column, definition] of columns) {
+    if (!(await columnExists(conn, table, column))) {
+      await conn.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
+  const indexes = [
+    ['idx_messages_conversation', 'messages', 'conversation_key, id'],
+    ['idx_messages_sender', 'messages', 'sender_id, receiver_id'],
+    ['idx_messages_receiver', 'messages', 'receiver_id, sender_id']
+  ];
+  for (const [name, table, cols] of indexes) {
+    try {
+      await conn.run(`CREATE INDEX ${name} ON ${table} (${cols})`);
+    } catch (err) {
+      // Индекс уже существует
+    }
+  }
+
+  // Старым сообщениям заполняем ключ переписки
+  const rows = await conn.query('SELECT id, sender_id, receiver_id FROM messages WHERE conversation_key IS NULL');
+  for (const row of rows) {
+    await conn.run('UPDATE messages SET conversation_key = ? WHERE id = ?',
+      [conversationKey(row.sender_id, row.receiver_id), row.id]);
+  }
+}
+
 async function createSchema(conn) {
   if (conn.dialect === 'sqlite') await migrateLegacySqlite(conn);
   for (const sql of schemaStatements(conn.dialect)) {
     await conn.run(sql);
   }
+  await upgradeSchema(conn);
   if (conn.dialect === 'sqlite') await renumberSqliteUsers(conn);
 }
 
@@ -190,4 +254,4 @@ async function connectDatabase(external) {
   return conn;
 }
 
-module.exports = { connectDatabase, testConnection, db, stamp };
+module.exports = { connectDatabase, testConnection, db, stamp, conversationKey };
