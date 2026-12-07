@@ -2,17 +2,15 @@ version: "3.7"
 
 services:
   app_proxy:
-    image: ghcr.io/getumbrel/app-proxy:v1.0.0
-    restart: on-failure
     environment:
-      APP_HOST: personal-apps-messenger_web_1
+      APP_HOST: personal_apps_messenger_web_1
       APP_PORT: 7850
-      PROXY_AUTH_ADD: "false"
-    depends_on:
-      - web
+      PROXY_AUTH_ADD: 'false'
+    container_name: personal_apps_messenger_app_proxy_1
 
   web:
     image: ghcr.io/dmytrosmexoff/messenger:0.1.1
+    container_name: personal_apps_messenger_web_1
     restart: on-failure
     environment:
       ADMIN_LOGIN: admin
