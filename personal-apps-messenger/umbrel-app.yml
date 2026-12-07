@@ -2,7 +2,7 @@ manifestVersion: 1
 id: personal-apps-messenger
 category: social
 name: Messenger
-version: "0.1.2"
+version: "0.1.3"
 tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.

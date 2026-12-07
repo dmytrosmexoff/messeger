@@ -8,7 +8,8 @@ async function testConnection(cfg) {
       database: cfg.database,
       user: cfg.user,
       password: cfg.password,
-      connectTimeout: 5000
+      connectTimeout: 5000,
+      allowPublicKeyRetrieval: true
     });
     try {
       await conn.ping();
