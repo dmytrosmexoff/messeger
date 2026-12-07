@@ -1,51 +1,70 @@
-const requestsList = document.getElementById('requests');
+const pendingList = document.getElementById('pending');
+const allList = document.getElementById('all');
 
-async function loadRequests() {
-  const items = await api('/api/admin/requests');
-  requestsList.innerHTML = '';
+const STATUS_TEXT = {
+  pending: 'ожидает подтверждения',
+  approved: 'подтверждён',
+  rejected: 'отклонён'
+};
 
-  if (items.length === 0) {
-    requestsList.innerHTML = '<li class="empty">Новых заявок нет</li>';
-    return;
-  }
-
-  items.forEach((user) => {
-    const item = document.createElement('li');
-    item.className = 'request';
-
-    const info = document.createElement('div');
-    const name = document.createElement('strong');
-    const meta = document.createElement('span');
-    name.textContent = user.display_name;
-    meta.className = 'meta';
-    meta.textContent = '@' + user.login;
-    info.append(name, meta);
-
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    actions.append(
-      createButton('Принять', 'approve'),
-      createButton('Отклонить', 'reject', 'danger')
-    );
-
-    actions.addEventListener('click', async (event) => {
-      const action = event.target.dataset.action;
-      if (!action) return;
-      await api(`/api/admin/requests/${user.id}/${action}`, 'POST');
-      loadRequests();
-    });
-
-    item.append(info, actions);
-    requestsList.appendChild(item);
-  });
+function fullName(user) {
+  return [user.first_name, user.last_name].filter(Boolean).join(' ');
 }
 
-function createButton(text, action, extraClass = '') {
+function createButton(text, onClick, extraClass = '') {
   const button = document.createElement('button');
   button.textContent = text;
-  button.dataset.action = action;
   if (extraClass) button.classList.add(extraClass);
+  button.addEventListener('click', onClick);
   return button;
 }
 
-loadRequests();
+function renderUser(user, withActions) {
+  const item = document.createElement('li');
+  item.className = 'request';
+
+  const info = document.createElement('div');
+  const name = document.createElement('strong');
+  const meta = document.createElement('span');
+  name.textContent = fullName(user) + (user.is_admin ? ' (админ)' : '');
+  meta.className = 'meta';
+  meta.textContent = `ID ${user.user_id} · ${STATUS_TEXT[user.status]}`;
+  info.append(name, meta);
+  item.append(info);
+
+  if (withActions) {
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(
+      createButton('Принять', () => changeStatus(user.user_id, 'approve')),
+      createButton('Отклонить', () => changeStatus(user.user_id, 'reject'), 'danger')
+    );
+    item.append(actions);
+  }
+  return item;
+}
+
+function renderList(list, users, withActions, emptyText) {
+  list.replaceChildren();
+  if (users.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = emptyText;
+    list.append(empty);
+    return;
+  }
+  users.forEach((user) => list.append(renderUser(user, withActions)));
+}
+
+async function changeStatus(userId, action) {
+  await api(`/api/admin/users/${userId}/${action}`, 'POST');
+  loadUsers();
+}
+
+async function loadUsers() {
+  const users = await api('/api/admin/users');
+  renderList(pendingList, users.filter((u) => u.status === 'pending'), true, 'Новых заявок нет');
+  renderList(allList, users, false, 'Пользователей пока нет');
+}
+
+loadUsers();

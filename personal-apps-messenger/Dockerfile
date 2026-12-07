@@ -12,6 +12,7 @@ RUN npm install --omit=dev
 
 COPY . .
 
+ENV DATA_DIR=/data
 ENV DB_PATH=/data/messenger.db
 EXPOSE 7850
 

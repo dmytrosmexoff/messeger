@@ -11,7 +11,7 @@
   <main class="auth-card glass">
     <h1>Вход</h1>
     <form id="loginForm">
-      <input name="login" placeholder="Логин" autocomplete="username" required>
+      <input name="userId" placeholder="ID (7 цифр)" inputmode="numeric" pattern="\d{7}" maxlength="7" required>
       <input name="password" type="password" placeholder="Пароль" autocomplete="current-password" required>
       <button type="submit">Войти</button>
       <p class="message" id="message"></p>

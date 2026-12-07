@@ -11,12 +11,17 @@
   <main class="auth-card glass">
     <h1>Регистрация</h1>
     <form id="registerForm">
-      <input name="displayName" placeholder="Имя" maxlength="64" required>
-      <input name="login" placeholder="Логин (латиница, 3–32 символа)" autocomplete="username" required>
+      <input name="firstName" placeholder="Имя" maxlength="64" required>
+      <input name="lastName" placeholder="Фамилия (необязательно)" maxlength="64">
       <input name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
       <button type="submit">Отправить заявку</button>
       <p class="message" id="message"></p>
     </form>
+    <div id="result" class="result hidden">
+      <p>Заявка отправлена. Ваш ID для входа:</p>
+      <p class="user-id" id="newId"></p>
+      <p class="muted">Сохраните ID. Вход станет доступен после подтверждения администратором.</p>
+    </div>
     <p class="link">Уже есть аккаунт? <a href="login.html">Войти</a></p>
   </main>
   <script src="scripts/api.js"></script>

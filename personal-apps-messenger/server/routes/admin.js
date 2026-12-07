@@ -7,20 +7,22 @@ router.use(requireAdmin);
 
 const ACTIONS = { approve: 'approved', reject: 'rejected' };
 
-router.get('/requests', (req, res) => {
+// Все пользователи и заявки
+router.get('/users', (req, res) => {
   const rows = db.prepare(`
-    SELECT id, login, display_name, created_at
-    FROM users WHERE status = 'pending'
-    ORDER BY created_at
+    SELECT user_id, first_name, last_name, status, is_admin, created_at
+    FROM users
+    ORDER BY created_at DESC
   `).all();
   res.json(rows);
 });
 
-router.post('/requests/:id/:action', (req, res) => {
+router.post('/users/:userId/:action', (req, res) => {
   const status = ACTIONS[req.params.action];
   if (!status) return res.status(400).json({ error: 'Неизвестное действие' });
 
-  db.prepare('UPDATE users SET status = ? WHERE id = ?').run(status, req.params.id);
+  db.prepare('UPDATE users SET status = ? WHERE user_id = ? AND is_admin = 0')
+    .run(status, req.params.userId);
   res.json({ ok: true });
 });
 

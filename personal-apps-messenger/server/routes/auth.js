@@ -1,43 +1,48 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const db = require('../db');
+const { createUser, findByUserId } = require('../users');
 const { currentUser } = require('../middleware');
 
 const router = express.Router();
 
+function publicUser(user) {
+  return {
+    userId: user.user_id,
+    firstName: user.first_name,
+    lastName: user.last_name || '',
+    isAdmin: !!user.is_admin
+  };
+}
+
 router.post('/register', (req, res) => {
-  const login = String(req.body.login || '').trim().toLowerCase();
-  const displayName = String(req.body.displayName || '').trim();
+  const firstName = String(req.body.firstName || '').trim();
+  const lastName = String(req.body.lastName || '').trim();
   const password = String(req.body.password || '');
 
-  if (!/^[a-z0-9_]{3,32}$/.test(login)) {
-    return res.status(400).json({ error: 'Логин: 3–32 символа, латиница, цифры и _' });
-  }
-  if (displayName.length < 1 || displayName.length > 64) {
+  if (!firstName || firstName.length > 64) {
     return res.status(400).json({ error: 'Укажите имя (до 64 символов)' });
+  }
+  if (lastName.length > 64) {
+    return res.status(400).json({ error: 'Фамилия слишком длинная' });
   }
   if (password.length < 6) {
     return res.status(400).json({ error: 'Пароль должен быть не короче 6 символов' });
   }
-  if (db.prepare('SELECT id FROM users WHERE login = ?').get(login)) {
-    return res.status(409).json({ error: 'Этот логин уже занят' });
-  }
 
-  db.prepare(`
-    INSERT INTO users (login, display_name, password_hash)
-    VALUES (?, ?, ?)
-  `).run(login, displayName, bcrypt.hashSync(password, 10));
-
-  res.status(201).json({ message: 'Заявка отправлена. Дождитесь подтверждения администратора.' });
+  const userId = createUser({ firstName, lastName, password });
+  res.status(201).json({
+    userId,
+    message: 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
+  });
 });
 
 router.post('/login', (req, res) => {
-  const login = String(req.body.login || '').trim().toLowerCase();
+  const userId = String(req.body.userId || '').trim();
   const password = String(req.body.password || '');
-  const user = db.prepare('SELECT * FROM users WHERE login = ?').get(login);
+  const user = /^\d{7}$/.test(userId) ? findByUserId(userId) : null;
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).json({ error: 'Неверный логин или пароль' });
+    return res.status(401).json({ error: 'Неверный ID или пароль' });
   }
   if (user.status === 'pending') {
     return res.status(403).json({ error: 'Аккаунт ещё не подтверждён администратором' });
@@ -47,7 +52,7 @@ router.post('/login', (req, res) => {
   }
 
   req.session.userId = user.id;
-  res.json({ login: user.login, displayName: user.display_name, isAdmin: !!user.is_admin });
+  res.json(publicUser(user));
 });
 
 router.post('/logout', (req, res) => {
@@ -59,7 +64,7 @@ router.get('/me', (req, res) => {
   if (!user || user.status !== 'approved') {
     return res.status(401).json({ error: 'Не авторизован' });
   }
-  res.json({ login: user.login, displayName: user.display_name, isAdmin: !!user.is_admin });
+  res.json(publicUser(user));
 });
 
 module.exports = router;

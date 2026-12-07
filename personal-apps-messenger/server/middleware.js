@@ -1,3 +1,4 @@
+const { findByUserId } = require('./users');
 const db = require('./db');
 
 function currentUser(req) {
@@ -13,4 +14,4 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-module.exports = { currentUser, requireAdmin };
+module.exports = { currentUser, requireAdmin, findByUserId };

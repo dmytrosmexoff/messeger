@@ -12,9 +12,5 @@ services:
     image: ghcr.io/dmytrosmexoff/messenger:latest
     container_name: personal_apps_messenger_web_1
     restart: on-failure
-    environment:
-      ADMIN_LOGIN: admin
-      ADMIN_PASSWORD: ${APP_PASSWORD}
-      DB_PATH: /data/messenger.db
     volumes:
       - ${APP_DATA_DIR}/data:/data

@@ -1,21 +1,22 @@
 const registerForm = document.getElementById('registerForm');
 const registerMessage = document.getElementById('message');
+const resultBlock = document.getElementById('result');
+const newIdText = document.getElementById('newId');
 
 registerForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   registerMessage.textContent = '';
-  registerMessage.style.color = '';
 
   const form = new FormData(registerForm);
   try {
     const result = await api('/api/auth/register', 'POST', {
-      displayName: form.get('displayName'),
-      login: form.get('login'),
+      firstName: form.get('firstName'),
+      lastName: form.get('lastName'),
       password: form.get('password')
     });
-    registerMessage.style.color = 'var(--accent)';
-    registerMessage.textContent = result.message;
-    registerForm.reset();
+    newIdText.textContent = result.userId;
+    registerForm.classList.add('hidden');
+    resultBlock.classList.remove('hidden');
   } catch (error) {
     registerMessage.textContent = error.message;
   }

@@ -78,3 +78,56 @@ button:disabled {
   color: var(--accent);
   text-decoration: none;
 }
+
+.auth-card.wide {
+  max-width: 420px;
+}
+
+.auth-card h2 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+select {
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.secondary {
+  background: var(--field);
+  color: var(--accent);
+}
+
+.secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.result {
+  text-align: center;
+  font-size: 14px;
+}
+
+.user-id {
+  margin: 12px 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  color: var(--accent);
+}

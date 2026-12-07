@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Первоначальная настройка</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/forms.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card glass wide">
+    <h1>Первоначальная настройка</h1>
+    <form id="setupForm">
+      <h2>База данных</h2>
+      <select name="storage">
+        <option value="sqlite">Внутренняя (SQLite, внутри приложения)</option>
+        <option value="mysql">Внешняя MySQL</option>
+        <option value="postgres">Внешняя PostgreSQL</option>
+      </select>
+
+      <div id="externalFields" class="fields">
+        <input name="host" data-external placeholder="Адрес сервера, например 192.168.1.10">
+        <input name="port" type="number" placeholder="Порт (3306 для MySQL, 5432 для PostgreSQL)">
+        <input name="database" data-external placeholder="Имя базы данных">
+        <input name="user" data-external placeholder="Логин базы данных" autocomplete="off">
+        <input name="password" type="password" placeholder="Пароль базы данных" autocomplete="new-password">
+        <button type="button" id="testBtn" class="secondary">Проверить подключение</button>
+      </div>
+
+      <h2>Администратор</h2>
+      <input name="firstName" placeholder="Имя" maxlength="64" required>
+      <input name="lastName" placeholder="Фамилия (необязательно)" maxlength="64">
+      <input name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
+
+      <button type="submit">Завершить настройку</button>
+      <p class="message" id="message"></p>
+    </form>
+
+    <div id="done" class="result hidden">
+      <p>Администратор создан. Ваш ID для входа:</p>
+      <p class="user-id" id="adminId"></p>
+      <p class="muted">Запомните ID и пароль. Вход выполняется по ID.</p>
+      <p class="link"><a href="login.html">Перейти ко входу</a></p>
+    </div>
+  </main>
+  <script src="scripts/api.js"></script>
+  <script src="scripts/setup.js"></script>
+</body>
+</html>
