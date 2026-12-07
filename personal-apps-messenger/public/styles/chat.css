@@ -273,3 +273,100 @@
     display: inline-block;
   }
 }
+
+.notify-btn {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  font-size: 22px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--field);
+}
+
+.composer .icon-btn {
+  flex: none;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.emoji-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: var(--panel-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.emoji-panel button {
+  padding: 4px;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.emoji-panel button:hover {
+  background: var(--field);
+}
+
+.bubble-delete {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  background: transparent;
+  color: var(--danger);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.bubble-delete:hover {
+  background: transparent;
+}
+
+.bubble-img {
+  display: block;
+  max-width: 260px;
+  max-height: 260px;
+  border-radius: 10px;
+}
+
+.bubble-file {
+  color: var(--accent);
+  word-break: break-all;
+}
+
+.danger-small {
+  padding: 6px 10px;
+  font-size: 13px;
+  background: var(--danger);
+}
+
+.danger-small:hover {
+  background: #c62828;
+}
+
+[data-theme="light"] .bubble.mine {
+  background: #effdde;
+  color: #111111;
+}
+
+[data-theme="light"] .bubble {
+  color: #111111;
+}

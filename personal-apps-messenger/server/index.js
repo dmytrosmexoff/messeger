@@ -8,11 +8,15 @@ const { isSetupDone, readSetup } = require('./setup');
 const { connectDatabase } = require('./database');
 const { currentUser } = require('./middleware');
 const { wrap } = require('./async');
+const { attachCalls } = require('./calls');
 const setupRoutes = require('./routes/setup');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const friendsRoutes = require('./routes/friends');
 const messagesRoutes = require('./routes/messages');
+const filesRoutes = require('./routes/files');
+const pushRoutes = require('./routes/push');
+const iceRoutes = require('./routes/ice');
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const sessionMiddleware = session({
@@ -58,6 +62,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/friends', friendsRoutes);
 app.use('/api/messages', messagesRoutes);
+app.use('/api/files', filesRoutes);
+app.use('/api/push', pushRoutes);
+app.use('/api/calls', iceRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);
@@ -67,11 +74,7 @@ app.use((err, req, res, next) => {
 const server = http.createServer(app);
 const io = new Server(server);
 io.engine.use(sessionMiddleware);
-io.on('connection', (socket) => {
-  const userId = socket.request.session && socket.request.session.userId;
-  if (!userId) return socket.disconnect(true);
-  socket.join(`user:${userId}`);
-});
+attachCalls(io);
 app.set('io', io);
 
 const PORT = 7850;

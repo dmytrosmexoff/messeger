@@ -2,7 +2,7 @@ manifestVersion: 1
 id: personal-apps-messenger
 category: social
 name: Messenger
-version: "0.1.9"
+version: "0.1.13"
 tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.
@@ -13,4 +13,5 @@ repo: https://github.com/dmytrosmexoff/messeger
 support: https://github.com/dmytrosmexoff/messeger/issues
 port: 7850
 dependencies: []
-releaseNotes: Все данные пишутся во внешнюю базу MySQL или PostgreSQL, выбранную при настройке.
+gallery: []
+releaseNotes: Фото и файлы, эмодзи, светлая тема, смена почты и пароля, сброс пароля администратором, удаление сообщений и чатов, TURN.

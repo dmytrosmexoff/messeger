@@ -19,7 +19,18 @@ function createButton(text, onClick, extraClass = '') {
   return button;
 }
 
-function renderUser(user, withActions) {
+async function changeStatus(userId, action) {
+  await api(`/api/admin/users/${userId}/${action}`, 'POST');
+  loadUsers();
+}
+
+async function resetPassword(user) {
+  if (!confirm(`Сбросить пароль для ${fullName(user)} (ID ${user.user_id})?`)) return;
+  const result = await api(`/api/admin/users/${user.user_id}/reset-password`, 'POST');
+  alert(`Временный пароль для ID ${user.user_id}: ${result.password}\nПередайте его пользователю. Он сможет сменить пароль в профиле.`);
+}
+
+function renderUser(user) {
   const item = document.createElement('li');
   item.className = 'request';
 
@@ -32,19 +43,22 @@ function renderUser(user, withActions) {
   info.append(name, meta);
   item.append(info);
 
-  if (withActions) {
-    const actions = document.createElement('div');
-    actions.className = 'actions';
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  if (user.status === 'pending') {
     actions.append(
       createButton('Принять', () => changeStatus(user.user_id, 'approve')),
       createButton('Отклонить', () => changeStatus(user.user_id, 'reject'), 'danger')
     );
-    item.append(actions);
   }
+  if (!user.is_admin) {
+    actions.append(createButton('Сбросить пароль', () => resetPassword(user), 'secondary'));
+  }
+  item.append(actions);
   return item;
 }
 
-function renderList(list, users, withActions, emptyText) {
+function renderList(list, users, emptyText) {
   list.replaceChildren();
   if (users.length === 0) {
     const empty = document.createElement('li');
@@ -53,18 +67,13 @@ function renderList(list, users, withActions, emptyText) {
     list.append(empty);
     return;
   }
-  users.forEach((user) => list.append(renderUser(user, withActions)));
-}
-
-async function changeStatus(userId, action) {
-  await api(`/api/admin/users/${userId}/${action}`, 'POST');
-  loadUsers();
+  users.forEach((user) => list.append(renderUser(user)));
 }
 
 async function loadUsers() {
   const users = await api('/api/admin/users');
-  renderList(pendingList, users.filter((u) => u.status === 'pending'), true, 'Новых заявок нет');
-  renderList(allList, users, false, 'Пользователей пока нет');
+  renderList(pendingList, users.filter((u) => u.status === 'pending'), 'Новых заявок нет');
+  renderList(allList, users, 'Пользователей пока нет');
 }
 
 loadUsers();

@@ -1,8 +1,9 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { wrap } = require('../async');
+const { db } = require('../database');
 const { createUser, findByUserId, findByEmail, isValidEmail } = require('../users');
-const { currentUser } = require('../middleware');
+const { currentUser, requireLogin } = require('../middleware');
 
 const router = express.Router();
 
@@ -77,6 +78,30 @@ router.get('/me', wrap(async (req, res) => {
     return res.status(401).json({ error: 'Не авторизован' });
   }
   res.json(publicUser(user));
+}));
+
+// Смена почты и пароля: нужен текущий пароль
+router.patch('/profile', requireLogin, wrap(async (req, res) => {
+  const user = req.user;
+  const currentPassword = String(req.body.currentPassword || '');
+  if (!bcrypt.compareSync(currentPassword, user.password_hash)) {
+    return res.status(403).json({ error: 'Неверный текущий пароль' });
+  }
+
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (email && email !== user.email) {
+    if (!isValidEmail(email)) return res.status(400).json({ error: 'Укажите корректную почту' });
+    if (await findByEmail(email)) return res.status(409).json({ error: 'Эта почта уже занята' });
+    await db().run('UPDATE users SET email = ? WHERE id = ?', [email, user.id]);
+  }
+
+  const newPassword = String(req.body.newPassword || '');
+  if (newPassword) {
+    if (newPassword.length < 6) return res.status(400).json({ error: 'Новый пароль должен быть не короче 6 символов' });
+    await db().run('UPDATE users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(newPassword, 10), user.id]);
+  }
+
+  res.json(publicUser(await currentUser(req)));
 }));
 
 module.exports = router;

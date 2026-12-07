@@ -1,0 +1,26 @@
+# Пример: HTTPS перед мессенджером. Сертификаты ваши, приложение остаётся на HTTP.
+# Замените messenger.example.com, путь к сертификатам и IP сервера Umbrel.
+server {
+    listen 443 ssl;
+    server_name messenger.example.com;
+
+    ssl_certificate     /etc/ssl/messenger/fullchain.pem;
+    ssl_certificate_key /etc/ssl/messenger/privkey.pem;
+
+    client_max_body_size 20m;
+
+    location / {
+        proxy_pass http://192.168.1.10:7850;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+server {
+    listen 80;
+    server_name messenger.example.com;
+    return 301 https://$host$request_uri;
+}

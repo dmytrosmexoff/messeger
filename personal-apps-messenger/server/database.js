@@ -127,6 +127,22 @@ function schemaStatements(dialect) {
       text TEXT NOT NULL,
       created_at ${str(19)} NOT NULL,
       read_at ${str(19)}
+    )`,
+    `CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id ${idColumn},
+      user_id INTEGER NOT NULL,
+      endpoint TEXT NOT NULL,
+      subscription TEXT NOT NULL,
+      created_at ${str(19)} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS attachments (
+      id ${idColumn},
+      message_id INTEGER NOT NULL,
+      file_path ${str(512)} NOT NULL,
+      original_name ${str(255)} NOT NULL,
+      mime_type ${str(128)} NOT NULL,
+      file_size INTEGER NOT NULL,
+      created_at ${str(19)} NOT NULL
     )`
   ];
 }

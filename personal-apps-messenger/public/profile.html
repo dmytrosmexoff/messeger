@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Профиль</title>
+  <script src="scripts/theme.js"></script>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/forms.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card glass">
+    <h1>Профиль</h1>
+    <form id="profileForm">
+      <input name="email" type="email" placeholder="Почта" maxlength="128" autocomplete="email" required>
+      <input name="currentPassword" type="password" placeholder="Текущий пароль (обязательно)" autocomplete="current-password" required>
+      <input name="newPassword" type="password" placeholder="Новый пароль (необязательно, от 6 символов)" autocomplete="new-password">
+      <button type="submit">Сохранить</button>
+      <p class="message" id="message"></p>
+    </form>
+    <p class="link"><a href="chat.html">Вернуться к чатам</a></p>
+  </main>
+  <script src="scripts/api.js"></script>
+  <script src="scripts/profile.js"></script>
+</body>
+</html>

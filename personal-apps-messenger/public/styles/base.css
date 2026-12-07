@@ -41,3 +41,15 @@ body {
   display: grid;
   place-items: center;
 }
+
+[data-theme="light"] {
+  --bg: #e7ecf1;
+  --bg-deep: #ffffff;
+  --panel-glass: rgba(255, 255, 255, 0.82);
+  --field: rgba(0, 0, 0, 0.05);
+  --accent: #2aabee;
+  --accent-hover: #1f96d1;
+  --text: #111111;
+  --muted: #7b8a99;
+  color-scheme: light;
+}
