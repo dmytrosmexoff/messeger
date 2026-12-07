@@ -1,5 +1,6 @@
 const express = require('express');
-const db = require('../db');
+const { wrap } = require('../async');
+const { db, stamp } = require('../database');
 const { requireLogin } = require('../middleware');
 const { findByUserId } = require('../users');
 
@@ -13,66 +14,65 @@ const MESSAGE_SELECT = `
   JOIN users r ON r.id = m.receiver_id
 `;
 
-function areFriends(a, b) {
-  return !!db.prepare('SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ?')
-    .get(Math.min(a, b), Math.max(a, b));
+async function areFriends(a, b) {
+  const rows = await db().query('SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ?',
+    [Math.min(a, b), Math.max(a, b)]);
+  return rows.length > 0;
 }
 
-// История переписки с другом
-router.get('/:userId', (req, res) => {
+router.get('/:userId', wrap(async (req, res) => {
   const me = req.session.userId;
-  const friend = findByUserId(req.params.userId);
-  if (!friend || !areFriends(me, friend.id)) {
+  const friend = await findByUserId(req.params.userId);
+  if (!friend || !(await areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
 
-  const rows = db.prepare(`
+  const rows = await db().query(`
     ${MESSAGE_SELECT}
     WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
     ORDER BY m.id DESC LIMIT 200
-  `).all(me, friend.id, friend.id, me).reverse();
+  `, [me, friend.id, friend.id, me]);
+  res.json(rows.reverse());
+}));
 
-  res.json(rows);
-});
-
-// Отметить сообщения друга прочитанными
-router.post('/read/:userId', (req, res) => {
+router.post('/read/:userId', wrap(async (req, res) => {
   const me = req.session.userId;
-  const friend = findByUserId(req.params.userId);
-  if (!friend || !areFriends(me, friend.id)) {
+  const friend = await findByUserId(req.params.userId);
+  if (!friend || !(await areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
 
-  db.prepare(`
-    UPDATE messages SET read_at = datetime('now')
-    WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL
-  `).run(friend.id, me);
+  await db().run(
+    'UPDATE messages SET read_at = ? WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL',
+    [stamp(), friend.id, me]
+  );
   res.json({ ok: true });
-});
+}));
 
-// Отправка сообщения
-router.post('/', (req, res) => {
+router.post('/', wrap(async (req, res) => {
   const me = req.session.userId;
   const text = String(req.body.text || '').trim();
-  const friend = findByUserId(String(req.body.to || ''));
+  const friend = await findByUserId(String(req.body.to || ''));
 
-  if (!friend || !areFriends(me, friend.id)) {
+  if (!friend || !(await areFriends(me, friend.id))) {
     return res.status(403).json({ error: 'Этот пользователь нет в друзьях' });
   }
   if (!text || text.length > 2000) {
     return res.status(400).json({ error: 'Сообщение должно быть от 1 до 2000 символов' });
   }
 
-  const info = db.prepare('INSERT INTO messages (sender_id, receiver_id, text) VALUES (?, ?, ?)')
-    .run(me, friend.id, text);
-  const message = db.prepare(`${MESSAGE_SELECT} WHERE m.id = ?`).get(info.lastInsertRowid);
+  const createdAt = stamp();
+  const id = await db().insert(
+    'INSERT INTO messages (sender_id, receiver_id, text, created_at) VALUES (?, ?, ?, ?)',
+    [me, friend.id, text, createdAt]
+  );
+  const message = { id, text, created_at: createdAt, from_id: req.user.user_id, to_id: friend.user_id };
 
-  // Сообщение сразу уходит отправителю и получателю в реальном времени
   const io = req.app.get('io');
   if (io) {
     io.to(`user:${me}`).to(`user:${friend.id}`).emit('message:new', message);
   }
   res.status(201).json(message);
-});
+}));
 
 module.exports = router;

@@ -19,19 +19,19 @@
       </select>
 
       <div id="externalFields" class="fields">
-        <input name="host" data-external placeholder="Адрес сервера, например 192.168.1.10">
+        <input autocapitalize="off" autocorrect="off" spellcheck="false" name="host" data-external placeholder="Адрес сервера, например 192.168.1.10">
         <input name="port" type="number" placeholder="Порт (3306 для MySQL, 5432 для PostgreSQL)">
-        <input name="database" data-external placeholder="Имя базы данных">
-        <input name="user" data-external placeholder="Логин базы данных" autocomplete="off">
-        <input name="password" type="password" placeholder="Пароль базы данных" autocomplete="new-password">
+        <input autocapitalize="off" autocorrect="off" spellcheck="false" name="database" data-external placeholder="Имя базы данных">
+        <input autocapitalize="off" autocorrect="off" spellcheck="false" name="user" data-external placeholder="Логин базы данных" autocomplete="off">
+        <input autocapitalize="off" autocorrect="off" spellcheck="false" name="password" type="password" placeholder="Пароль базы данных" autocomplete="new-password">
         <button type="button" id="testBtn" class="secondary">Проверить подключение</button>
       </div>
 
       <h2>Администратор</h2>
       <input name="firstName" placeholder="Имя" maxlength="64" required>
       <input name="lastName" placeholder="Фамилия (необязательно)" maxlength="64">
-      <input name="email" type="email" placeholder="Почта администратора" maxlength="128" autocomplete="email" required>
-      <input name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
+      <input autocapitalize="off" autocorrect="off" spellcheck="false" name="email" type="email" placeholder="Почта администратора" maxlength="128" autocomplete="email" required>
+      <input autocapitalize="off" autocorrect="off" spellcheck="false" name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
 
       <button type="submit">Завершить настройку</button>
       <p class="message" id="message"></p>

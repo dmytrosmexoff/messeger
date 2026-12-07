@@ -1,5 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const { wrap } = require('../async');
 const { createUser, findByUserId, findByEmail, isValidEmail } = require('../users');
 const { currentUser } = require('../middleware');
 
@@ -15,7 +16,7 @@ function publicUser(user) {
   };
 }
 
-router.post('/register', (req, res) => {
+router.post('/register', wrap(async (req, res) => {
   const firstName = String(req.body.firstName || '').trim();
   const lastName = String(req.body.lastName || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
@@ -35,7 +36,7 @@ router.post('/register', (req, res) => {
   }
 
   try {
-    const userId = createUser({ firstName, lastName, email, password });
+    const userId = await createUser({ firstName, lastName, email, password });
     res.status(201).json({
       userId,
       message: 'Заявка отправлена. Сохраните ID и дождитесь подтверждения администратора.'
@@ -43,19 +44,14 @@ router.post('/register', (req, res) => {
   } catch (err) {
     res.status(409).json({ error: err.message });
   }
-});
+}));
 
 // Вход по ID или по почте
-router.post('/login', (req, res) => {
-  const login = String(req.body.login || '').trim().toLowerCase();
+router.post('/login', wrap(async (req, res) => {
+  const login = String(req.body.login || req.body.userId || '').trim().toLowerCase();
   const password = String(req.body.password || '');
 
-  let user = null;
-  if (login.includes('@')) {
-    user = findByEmail(login);
-  } else if (/^\d{7}$/.test(login)) {
-    user = findByUserId(login);
-  }
+  const user = login.includes('@') ? await findByEmail(login) : await findByUserId(login);
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Неверный ID, почта или пароль' });
@@ -69,18 +65,18 @@ router.post('/login', (req, res) => {
 
   req.session.userId = user.id;
   res.json(publicUser(user));
-});
+}));
 
 router.post('/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 
-router.get('/me', (req, res) => {
-  const user = currentUser(req);
+router.get('/me', wrap(async (req, res) => {
+  const user = await currentUser(req);
   if (!user || user.status !== 'approved') {
     return res.status(401).json({ error: 'Не авторизован' });
   }
   res.json(publicUser(user));
-});
+}));
 
 module.exports = router;

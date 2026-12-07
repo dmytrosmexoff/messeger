@@ -1,6 +1,7 @@
 const express = require('express');
+const { wrap } = require('../async');
 const { isSetupDone, saveSetup } = require('../setup');
-const { testConnection } = require('../external-db');
+const { connectDatabase, testConnection } = require('../database');
 const { createUser, isValidEmail } = require('../users');
 
 const router = express.Router();
@@ -26,7 +27,6 @@ function readExternal(body) {
 }
 
 async function checkExternal(cfg) {
-  if (cfg.storage === 'sqlite') return;
   try {
     await testConnection(cfg);
   } catch (err) {
@@ -38,7 +38,7 @@ router.get('/status', (req, res) => {
   res.json({ done: isSetupDone() });
 });
 
-router.post('/test', async (req, res) => {
+router.post('/test', wrap(async (req, res) => {
   try {
     const cfg = readExternal(req.body);
     if (cfg.storage === 'sqlite') {
@@ -49,16 +49,16 @@ router.post('/test', async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
-router.post('/init', async (req, res) => {
+router.post('/init', wrap(async (req, res) => {
   if (isSetupDone()) {
     return res.status(403).json({ error: 'Настройка уже выполнена' });
   }
 
   try {
     const external = readExternal(req.body);
-    await checkExternal(external);
+    if (external.storage !== 'sqlite') await checkExternal(external);
 
     const firstName = String(req.body.firstName || '').trim();
     const lastName = String(req.body.lastName || '').trim();
@@ -78,18 +78,15 @@ router.post('/init', async (req, res) => {
       return res.status(400).json({ error: 'Пароль должен быть не короче 6 символов' });
     }
 
-    const userId = createUser({
-      firstName,
-      lastName,
-      email,
-      password,
-      status: 'approved',
-      isAdmin: true
-    });
+    // Все данные пишутся в выбранную базу, поэтому подключаемся к ней до создания админа
+    const target = external.storage === 'sqlite' ? null : external;
+    await connectDatabase(target);
+
+    const userId = await createUser({ firstName, lastName, email, password, status: 'approved', isAdmin: true });
 
     saveSetup({
       storage: external.storage,
-      external: external.storage === 'sqlite' ? null : external,
+      external: target,
       createdAt: new Date().toISOString()
     });
 
@@ -97,6 +94,6 @@ router.post('/init', async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
 module.exports = router;

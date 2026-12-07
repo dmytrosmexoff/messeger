@@ -4,8 +4,10 @@ const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const { Server } = require('socket.io');
-const { isSetupDone } = require('./setup');
+const { isSetupDone, readSetup } = require('./setup');
+const { connectDatabase } = require('./database');
 const { currentUser } = require('./middleware');
+const { wrap } = require('./async');
 const setupRoutes = require('./routes/setup');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
@@ -39,22 +41,28 @@ app.use((req, res, next) => {
   next();
 });
 
-
 // Уже вошедшего пользователя не пускаем на страницы входа и регистрации
 const AUTH_PAGES = ['/', '/index.html', '/login.html', '/register.html'];
-app.use((req, res, next) => {
+app.use(wrap(async (req, res, next) => {
   if (!AUTH_PAGES.includes(req.path)) return next();
-  const user = currentUser(req);
+  const user = await currentUser(req);
   if (!user || user.status !== 'approved') return next();
   res.redirect(user.is_admin ? '/admin.html' : '/chat.html');
-});
+}));
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache')
+}));
 app.use('/api/setup', setupRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/friends', friendsRoutes);
 app.use('/api/messages', messagesRoutes);
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Ошибка сервера' });
+});
 
 const server = http.createServer(app);
 const io = new Server(server);
@@ -67,6 +75,17 @@ io.on('connection', (socket) => {
 app.set('io', io);
 
 const PORT = 7850;
-server.listen(PORT, () => {
-  console.log(`Сервер запущен: http://localhost:${PORT}`);
+
+// Если настройка выполнена, сначала подключаемся к выбранной базе
+async function start() {
+  const setup = readSetup();
+  if (setup) await connectDatabase(setup.external || null);
+  server.listen(PORT, () => {
+    console.log(`Сервер запущен: http://localhost:${PORT}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Не удалось запустить сервер:', err.message);
+  process.exit(1);
 });

@@ -1,28 +1,31 @@
 const express = require('express');
-const db = require('../db');
+const { wrap } = require('../async');
+const { db } = require('../database');
 const { requireAdmin } = require('../middleware');
+const { normalizeId } = require('../users');
 
 const router = express.Router();
 router.use(requireAdmin);
 
 const ACTIONS = { approve: 'approved', reject: 'rejected' };
 
-router.get('/users', (req, res) => {
-  const rows = db.prepare(`
+router.get('/users', wrap(async (req, res) => {
+  const rows = await db().query(`
     SELECT user_id, first_name, last_name, email, status, is_admin, created_at
     FROM users
     ORDER BY created_at DESC
-  `).all();
+  `);
   res.json(rows);
-});
+}));
 
-router.post('/users/:userId/:action', (req, res) => {
+router.post('/users/:userId/:action', wrap(async (req, res) => {
   const status = ACTIONS[req.params.action];
+  const userId = normalizeId(req.params.userId);
   if (!status) return res.status(400).json({ error: 'Неизвестное действие' });
+  if (userId === null) return res.status(400).json({ error: 'Неверный ID' });
 
-  db.prepare('UPDATE users SET status = ? WHERE user_id = ? AND is_admin = 0')
-    .run(status, req.params.userId);
+  await db().run('UPDATE users SET status = ? WHERE user_id = ? AND is_admin = 0', [status, userId]);
   res.json({ ok: true });
-});
+}));
 
 module.exports = router;

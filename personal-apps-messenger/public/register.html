@@ -13,8 +13,8 @@
     <form id="registerForm">
       <input name="firstName" placeholder="Имя" maxlength="64" required>
       <input name="lastName" placeholder="Фамилия (необязательно)" maxlength="64">
-      <input name="email" type="email" placeholder="Почта" maxlength="128" autocomplete="email" required>
-      <input name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
+      <input autocapitalize="off" autocorrect="off" spellcheck="false" name="email" type="email" placeholder="Почта" maxlength="128" autocomplete="email" required>
+      <input autocapitalize="off" autocorrect="off" spellcheck="false" name="password" type="password" placeholder="Пароль (от 6 символов)" autocomplete="new-password" required>
       <button type="submit">Отправить заявку</button>
       <p class="message" id="message"></p>
     </form>

@@ -1,5 +1,6 @@
 const express = require('express');
-const db = require('../db');
+const { wrap } = require('../async');
+const { db, stamp } = require('../database');
 const { requireLogin } = require('../middleware');
 const { findByUserId } = require('../users');
 
@@ -13,42 +14,41 @@ function publicFriend(user) {
   };
 }
 
-// Список друзей с последним сообщением и числом непрочитанных
-router.get('/', (req, res) => {
+router.get('/', wrap(async (req, res) => {
   const me = req.session.userId;
-  const friends = db.prepare(`
+  const friends = await db().query(`
     SELECT u.id, u.user_id, u.first_name, u.last_name
     FROM friendships f
     JOIN users u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END
     WHERE ? IN (f.user_a, f.user_b)
     ORDER BY u.first_name
-  `).all(me, me);
+  `, [me, me]);
 
-  const lastStmt = db.prepare(`
-    SELECT text, created_at FROM messages
-    WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
-    ORDER BY id DESC LIMIT 1
-  `);
-  const unreadStmt = db.prepare(`
-    SELECT COUNT(*) AS n FROM messages
-    WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL
-  `);
+  const result = [];
+  for (const friend of friends) {
+    const last = await db().query(`
+      SELECT text, created_at FROM messages
+      WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
+      ORDER BY id DESC LIMIT 1
+    `, [me, friend.id, friend.id, me]);
+    const unread = await db().query(`
+      SELECT COUNT(*) AS n FROM messages
+      WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL
+    `, [friend.id, me]);
 
-  res.json(friends.map((friend) => {
-    const last = lastStmt.get(me, friend.id, friend.id, me);
-    return {
+    result.push({
       ...publicFriend(friend),
-      lastText: last ? last.text : '',
-      lastAt: last ? last.created_at : null,
-      unread: unreadStmt.get(friend.id, me).n
-    };
-  }));
-});
+      lastText: last[0] ? last[0].text : '',
+      lastAt: last[0] ? last[0].created_at : null,
+      unread: Number(unread[0].n)
+    });
+  }
+  res.json(result);
+}));
 
-// Добавление в друзья по ID
-router.post('/', (req, res) => {
+router.post('/', wrap(async (req, res) => {
   const me = req.session.userId;
-  const target = findByUserId(String(req.body.userId || '').trim());
+  const target = await findByUserId(String(req.body.userId || '').trim());
 
   if (!target || target.status !== 'approved') {
     return res.status(404).json({ error: 'Пользователь с таким ID не найден' });
@@ -57,9 +57,13 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'Нельзя добавить самого себя' });
   }
 
-  db.prepare('INSERT OR IGNORE INTO friendships (user_a, user_b) VALUES (?, ?)')
-    .run(Math.min(me, target.id), Math.max(me, target.id));
+  const a = Math.min(me, target.id);
+  const b = Math.max(me, target.id);
+  const exists = await db().query('SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ?', [a, b]);
+  if (exists.length === 0) {
+    await db().run('INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)', [a, b, stamp()]);
+  }
   res.status(201).json(publicFriend(target));
-});
+}));
 
 module.exports = router;
