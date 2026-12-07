@@ -1,18 +1,19 @@
 # Messeger
 
-Личный мессенджер с регистрацией и подтверждением заявок администратором,
-а также магазин приложений для Umbrel, в котором он опубликован.
+Личный мессенджер и магазин приложений для Umbrel, в котором он опубликован.
 
 ## Структура
 
-- `umbrel-app-store.yml` — описание магазина для Umbrel
-- `apps/personal-apps-messenger/` — описание приложения для Umbrel
-- `server/`, `public/`, `package.json`, `Dockerfile` — код мессенджера
+- `umbrel-app-store.yml` — описание магазина
+- `apps/personal-apps-messenger/` — всё приложение:
+  - код мессенджера (`server/`, `public/`, `package.json`, `Dockerfile`)
+  - описание для Umbrel (`umbrel-app.yml`, `docker-compose.yml`, `icon.svg`)
 - `.github/workflows/docker.yml` — сборка образа в GitHub Container Registry
 - `publish.sh` — загрузка репозитория на GitHub и выпуск версии
 
 ## Запуск без Docker
 
+    cd apps/personal-apps-messenger
     npm install
     ADMIN_LOGIN=admin ADMIN_PASSWORD=ваш_пароль npm start
 
@@ -29,5 +30,3 @@
 
 Скрипт загрузит репозиторий на GitHub и создаст тег `v0.1.1`. GitHub соберёт образ
 `ghcr.io/dmytrosmexoff/messenger:0.1.1` для amd64 и arm64. Пакет нужно сделать публичным.
-
-Не коммитьте пароли, `.env` и папку `data/`. Они уже в `.gitignore`.
