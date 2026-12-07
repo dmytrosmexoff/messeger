@@ -2,7 +2,7 @@ manifestVersion: 1
 id: personal-apps-messenger
 category: social
 name: Messenger
-version: "0.1.14"
+version: "0.1.15"
 tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.
@@ -14,4 +14,4 @@ support: https://github.com/dmytrosmexoff/messeger/issues
 port: 7850
 dependencies: []
 gallery: []
-releaseNotes: Экран звонка, мелодия входящего звонка, кнопки с иконками справа, поле ввода над клавиатурой, исправлен возврат на страницу входа.
+releaseNotes: Полоска статуса звонка сверху, видно исходящий и входящий звонок.

@@ -118,3 +118,24 @@
 .call-round.accept svg {
   transform: none;
 }
+
+/* Полоска сверху: видна во время звонка, нажатие открывает экран звонка */
+.call-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: #2aabee;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.call-banner.incoming {
+  background: #43a047;
+}

@@ -31,6 +31,7 @@ const Calls = (() => {
 
   function setStatus(text) {
     ui.status.textContent = text;
+    if (ui.banner) ui.banner.textContent = (peerName ? peerName + ' · ' : '') + text;
   }
 
   function openScreen(name, status, incoming) {
@@ -38,8 +39,11 @@ const Calls = (() => {
     ui.avatar.textContent = initials(name);
     setStatus(status);
     ui.screen.classList.remove('hidden');
+    ui.screen.style.display = 'flex';
     ui.incoming.classList.toggle('hidden', !incoming);
     ui.active.classList.toggle('hidden', incoming);
+    ui.banner.classList.remove('hidden');
+    ui.banner.classList.toggle('incoming', incoming);
   }
 
   // Мелодия входящего звонка: два коротких тона, повтор каждые 2 секунды
@@ -119,6 +123,8 @@ const Calls = (() => {
     ui.remote.srcObject = null;
     ui.remote.muted = false;
     ui.screen.classList.add('hidden');
+    ui.screen.style.display = '';
+    ui.banner.classList.add('hidden');
     callId = null;
     role = null;
     peerName = '';
@@ -291,6 +297,11 @@ const Calls = (() => {
   }
 
   function init(s) {
+    ui.banner = document.getElementById('callBanner');
+    ui.banner.addEventListener('click', () => {
+      ui.screen.classList.remove('hidden');
+      ui.screen.style.display = 'flex';
+    });
     ui.screen = document.getElementById('callScreen');
     ui.incoming = document.getElementById('incomingActions');
     ui.active = document.getElementById('activeActions');
