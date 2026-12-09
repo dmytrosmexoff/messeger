@@ -666,3 +666,65 @@ body.chat-page {
 .chat-name {
   cursor: pointer;
 }
+
+/* Ширина колонок не даёт содержимому уходить за край экрана */
+.app,
+.sidebar,
+.chat-area,
+.chat-head,
+.messages,
+.composer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .composer {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .composer .icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+  }
+
+  .composer button[type="submit"] {
+    padding: 10px 12px;
+    font-size: 12px;
+    flex: none;
+  }
+}
+
+.chat-info .status-text {
+  margin-left: 8px;
+}
+
+/* Список сообщений: позиция для вычисления смещений */
+.messages {
+  position: relative;
+}
+
+.chat-area {
+  position: relative;
+}
+
+/* Кнопка «Новые сообщения» */
+.jump-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 84px;
+  z-index: 6;
+  padding: 8px 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}

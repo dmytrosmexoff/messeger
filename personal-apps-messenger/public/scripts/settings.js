@@ -136,30 +136,31 @@ async function chooseBackground(backgroundId) {
 
 const FONT_OPTIONS = [
   { size: 'small', label: 'Маленький' },
-  { size: 'medium', label: 'Средний' },
+  { size: 'medium', label: 'Средний (по умолчанию)' },
   { size: 'large', label: 'Большой' },
   { size: 'huge', label: 'Огромный' }
 ];
-const fontOptions = document.getElementById('fontOptions');
+const fontSelect = document.getElementById('fontSelect');
 
 function renderFontOptions() {
   const current = (me && me.fontSize) || 'medium';
-  fontOptions.replaceChildren();
+  fontSelect.replaceChildren();
   FONT_OPTIONS.forEach((option) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'font-option' + (option.size === current ? ' selected' : '');
-    button.textContent = option.label;
-    button.addEventListener('click', () => chooseFont(option.size));
-    fontOptions.append(button);
+    const item = document.createElement('option');
+    item.value = option.size;
+    item.textContent = option.label;
+    item.selected = option.size === current;
+    fontSelect.append(item);
   });
 }
+
+fontSelect.addEventListener('change', () => chooseFont(fontSelect.value));
 
 async function chooseFont(size) {
   Theme.setFont(size);
   try {
     me = await api('/api/auth/font-size', 'PATCH', { fontSize: size });
-    renderFontOptions();
+    showMessage(profileMessage, 'Размер текста сохранён', true);
   } catch (error) {
     showMessage(profileMessage, error.message);
   }

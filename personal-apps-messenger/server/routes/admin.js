@@ -6,7 +6,7 @@ const path = require('path');
 const { wrap } = require('../async');
 const { db, stamp } = require('../database');
 const { requireAdmin } = require('../middleware');
-const { normalizeId } = require('../users');
+const { normalizeId, isValidEmail, findByEmail } = require('../users');
 const { publicSettings, setSetting, BOOLEAN_KEYS } = require('../settings');
 const media = require('../media');
 
@@ -47,7 +47,8 @@ function handleBackgroundUpload(req, res, next) {
 // ----- Пользователи -----
 router.get('/users', wrap(async (req, res) => {
   const rows = await db().query(`
-    SELECT user_id, first_name, last_name, email, status, is_admin, created_at
+    SELECT user_id, first_name, last_name, email, status, is_admin, created_at,
+           font_size, bg_dark_desktop, bg_light_desktop, bg_dark_mobile, bg_light_mobile
     FROM users
     ORDER BY created_at DESC
   `);
@@ -72,6 +73,76 @@ router.post('/users/:userId/reset-password', wrap(async (req, res) => {
   await db().run('UPDATE users SET password_hash = ? WHERE user_id = ? AND is_admin = 0',
     [bcrypt.hashSync(password, 10), userId]);
   res.json({ password });
+}));
+
+// ----- Изменение настроек пользователя админом -----
+const SLOT_COLUMNS = {
+  dark_desktop: 'bg_dark_desktop',
+  light_desktop: 'bg_light_desktop',
+  dark_mobile: 'bg_dark_mobile',
+  light_mobile: 'bg_light_mobile'
+};
+const FONT_SIZES = ['small', 'medium', 'large', 'huge'];
+const USER_STATUSES = ['approved', 'pending', 'rejected'];
+
+router.patch('/users/:userId', wrap(async (req, res) => {
+  const userId = normalizeId(req.params.userId);
+  if (userId === null) return res.status(400).json({ error: 'Неверный ID' });
+
+  const rows = await db().query('SELECT * FROM users WHERE user_id = ?', [userId]);
+  const user = rows[0];
+  if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (user.is_admin) return res.status(400).json({ error: 'Настройки администратора меняются в его профиле' });
+
+  const body = req.body || {};
+  const updates = {};
+
+  if (typeof body.firstName === 'string') {
+    const name = body.firstName.trim();
+    if (!name || name.length > 64) return res.status(400).json({ error: 'Имя: от 1 до 64 символов' });
+    updates.first_name = name;
+  }
+  if (typeof body.lastName === 'string') {
+    const name = body.lastName.trim();
+    if (name.length > 64) return res.status(400).json({ error: 'Фамилия слишком длинная' });
+    updates.last_name = name || null;
+  }
+  if (typeof body.email === 'string') {
+    const email = body.email.trim().toLowerCase();
+    if (!isValidEmail(email)) return res.status(400).json({ error: 'Укажите корректную почту' });
+    const other = await findByEmail(email);
+    if (other && other.user_id !== userId) return res.status(409).json({ error: 'Эта почта уже занята' });
+    updates.email = email;
+  }
+  if (typeof body.status === 'string') {
+    if (!USER_STATUSES.includes(body.status)) return res.status(400).json({ error: 'Неизвестный статус' });
+    updates.status = body.status;
+  }
+  if (typeof body.fontSize === 'string') {
+    if (!FONT_SIZES.includes(body.fontSize)) return res.status(400).json({ error: 'Неизвестный размер текста' });
+    updates.font_size = body.fontSize;
+  }
+  if (body.backgrounds && typeof body.backgrounds === 'object') {
+    for (const [slot, column] of Object.entries(SLOT_COLUMNS)) {
+      if (!(slot in body.backgrounds)) continue;
+      const value = body.backgrounds[slot];
+      if (value === null || value === '' || value === undefined) {
+        updates[column] = null;
+      } else {
+        const id = Number(value);
+        const found = await db().query('SELECT id FROM backgrounds WHERE id = ?', [id]);
+        if (!found[0]) return res.status(400).json({ error: 'Фон не найден' });
+        updates[column] = id;
+      }
+    }
+  }
+
+  const columns = Object.keys(updates);
+  if (columns.length > 0) {
+    const setSql = columns.map((column) => `${column} = ?`).join(', ');
+    await db().run(`UPDATE users SET ${setSql} WHERE id = ?`, [...columns.map((c) => updates[c]), user.id]);
+  }
+  res.json({ ok: true });
 }));
 
 // ----- Настройки мессенджера -----
@@ -207,8 +278,22 @@ router.delete('/ringtones/:id', wrap(async (req, res) => {
 }));
 
 // ----- Статистика -----
+// 14 дней для графиков: границы каждого дня в формате базы
+function dayBuckets(count) {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const days = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const start = new Date(today.getTime() - i * 86400000);
+    const end = new Date(start.getTime() + 86400000);
+    days.push({ date: start.toISOString().slice(0, 10), start: stamp(start), end: stamp(end) });
+  }
+  return days;
+}
+
 router.get('/stats', wrap(async (req, res) => {
   const count = async (sql, params = []) => Number((await db().query(sql, params))[0].n);
+  const sum = async (sql, params = []) => Number((await db().query(sql, params))[0].total);
 
   const byStatus = await db().query('SELECT status, COUNT(*) AS n FROM users GROUP BY status');
   const statusCount = { approved: 0, pending: 0, rejected: 0 };
@@ -216,15 +301,19 @@ router.get('/stats', wrap(async (req, res) => {
 
   const todayStart = new Date();
   todayStart.setUTCHours(0, 0, 0, 0);
-  const days = [];
-  for (let i = 6; i >= 0; i -= 1) {
-    const start = new Date(todayStart.getTime() - i * 86400000);
-    const end = new Date(start.getTime() + 86400000);
-    days.push({
-      date: start.toISOString().slice(0, 10),
-      messages: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ? AND created_at < ?',
-        [stamp(start), stamp(end)])
-    });
+  const days = dayBuckets(14);
+
+  const series = { usersTotal: [], messages: [], recalled: [], files: [], filesMb: [], friendships: [], backgrounds: [], ringtones: [] };
+  for (const day of days) {
+    series.usersTotal.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM users WHERE created_at < ?', [day.end]) });
+    series.messages.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ? AND created_at < ?', [day.start, day.end]) });
+    series.recalled.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM messages WHERE recalled_at >= ? AND recalled_at < ?', [day.start, day.end]) });
+    series.files.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM attachments WHERE created_at >= ? AND created_at < ?', [day.start, day.end]) });
+    const bytes = await sum('SELECT COALESCE(SUM(file_size), 0) AS total FROM attachments WHERE created_at >= ? AND created_at < ?', [day.start, day.end]);
+    series.filesMb.push({ date: day.date, value: Number((bytes / (1024 * 1024)).toFixed(2)) });
+    series.friendships.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM friendships WHERE created_at < ?', [day.end]) });
+    series.backgrounds.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM backgrounds WHERE created_at < ?', [day.end]) });
+    series.ringtones.push({ date: day.date, value: await count('SELECT COUNT(*) AS n FROM ringtones WHERE created_at < ?', [day.end]) });
   }
 
   const files = await db().query('SELECT COUNT(*) AS n, COALESCE(SUM(file_size), 0) AS total FROM attachments');
@@ -245,8 +334,7 @@ router.get('/stats', wrap(async (req, res) => {
     messages: {
       total: await count('SELECT COUNT(*) AS n FROM messages'),
       today: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ?', [stamp(todayStart)]),
-      recalled: await count('SELECT COUNT(*) AS n FROM messages WHERE recalled_at IS NOT NULL'),
-      last7Days: days
+      recalled: await count('SELECT COUNT(*) AS n FROM messages WHERE recalled_at IS NOT NULL')
     },
     files: {
       count: Number(files[0].n),
@@ -254,7 +342,8 @@ router.get('/stats', wrap(async (req, res) => {
     },
     friendships: await count('SELECT COUNT(*) AS n FROM friendships'),
     backgrounds: await count('SELECT COUNT(*) AS n FROM backgrounds'),
-    ringtones: await count('SELECT COUNT(*) AS n FROM ringtones')
+    ringtones: await count('SELECT COUNT(*) AS n FROM ringtones'),
+    series
   });
 }));
 

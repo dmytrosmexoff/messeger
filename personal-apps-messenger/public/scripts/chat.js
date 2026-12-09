@@ -26,6 +26,11 @@ const cancelSelectButton = document.getElementById('cancelSelectBtn');
 const contextBar = document.getElementById('contextBar');
 const contextText = document.getElementById('contextText');
 const contextCancel = document.getElementById('contextCancel');
+const jumpButton = document.getElementById('jumpBtn');
+
+let bulkRender = false;
+let firstNewId = null;
+let newCount = 0;
 const friendModal = document.getElementById('friendModal');
 const fmAvatar = document.getElementById('fmAvatar');
 const fmName = document.getElementById('fmName');
@@ -73,6 +78,38 @@ function setSideMessage(text, isError = true) {
   sideMessage.textContent = text;
   sideMessage.style.color = isError ? '' : 'var(--accent)';
 }
+
+function isNearBottom() {
+  return messagesList.scrollHeight - messagesList.scrollTop - messagesList.clientHeight < 120;
+}
+
+function showJump() {
+  jumpButton.textContent = `Новые сообщения${newCount ? ' (' + newCount + ')' : ''} ↓`;
+  jumpButton.classList.remove('hidden');
+}
+
+function clearJump() {
+  newCount = 0;
+  firstNewId = null;
+  jumpButton.classList.add('hidden');
+}
+
+// Переход к первому новому сообщению, а если его нет — вниз
+function goToNew() {
+  const element = firstNewId ? messagesList.querySelector(`[data-id="${firstNewId}"]`) : null;
+  if (element) {
+    messagesList.scrollTop = element.offsetTop - 12;
+  } else {
+    scrollToBottom();
+  }
+  clearJump();
+}
+
+messagesList.addEventListener('scroll', () => {
+  if (isNearBottom()) clearJump();
+});
+
+jumpButton.addEventListener('click', goToNew);
 
 function scrollToBottom() {
   requestAnimationFrame(() => {
@@ -382,7 +419,19 @@ function renderMessage(message) {
 
   bindSelection(item, message.id);
   messagesList.append(item);
-  scrollToBottom();
+
+  if (bulkRender) return;
+  // Свои сообщения и сообщения внизу экрана прокручивают чат; остальные оставляют на месте
+  if (mine || isNearBottom()) {
+    scrollToBottom();
+    clearJump();
+  } else {
+    if (!mine) {
+      if (!firstNewId) firstNewId = message.id;
+      newCount += 1;
+    }
+    showJump();
+  }
 }
 
 async function loadFriends() {
@@ -474,10 +523,22 @@ async function openChat(userId) {
   app.classList.add('show-chat');
 
   const messages = await api(`/api/messages/${userId}`);
+  clearJump();
+  bulkRender = true;
   messages.forEach(renderMessage);
+  bulkRender = false;
+
+  // Если есть непрочитанные, чат открывается с первого из них; иначе — внизу
+  const firstUnread = messages.find((m) => m.from_id !== me.userId && !m.readAt);
+  const element = firstUnread ? messagesList.querySelector(`[data-id="${firstUnread.id}"]`) : null;
+  if (element) {
+    messagesList.scrollTop = element.offsetTop - 12;
+  } else {
+    scrollToBottom();
+  }
+
   await api(`/api/messages/read/${userId}`, 'POST');
   await loadFriends();
-  scrollToBottom();
 }
 
 // Окно друга: здесь его можно удалить из своего списка (с подтверждением)

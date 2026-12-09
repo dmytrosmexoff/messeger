@@ -14,20 +14,25 @@
   <header class="topbar glass">
     <h1>Администрирование</h1>
     <nav class="tabs">
-      <button type="button" class="tab active" data-tab="users">Пользователи</button>
+      <button type="button" class="tab active" data-tab="stats">Статистика</button>
+      <button type="button" class="tab" data-tab="users">Пользователи</button>
       <button type="button" class="tab" data-tab="backgrounds">Фоны чатов</button>
       <button type="button" class="tab" data-tab="ringtones">Мелодии</button>
-      <button type="button" class="tab" data-tab="stats">Статистика</button>
       <button type="button" class="tab" data-tab="settings">Настройки</button>
     </nav>
     <div class="top-actions">
-      <a href="chat.html?chat=1" class="logout">Чаты</a>
+      <a href="chat.html" class="logout">Чаты</a>
       <button type="button" class="secondary tab" id="themeBtn">Тема</button>
     </div>
   </header>
 
   <main class="container">
-    <section class="tab-panel" data-panel="users">
+    <section class="tab-panel" data-panel="stats">
+      <div class="stat-grid" id="statGrid"></div>
+      <p class="muted-note">Нажмите на блок, чтобы увидеть график за 14 дней.</p>
+    </section>
+
+    <section class="tab-panel hidden" data-panel="users">
       <h2>Заявки на регистрацию</h2>
       <ul class="requests" id="pending"></ul>
       <h2>Все пользователи</h2>
@@ -55,13 +60,6 @@
       <div class="bg-grid" id="backgroundList"></div>
     </section>
 
-    <section class="tab-panel hidden" data-panel="stats">
-      <div class="stat-grid" id="statGrid"></div>
-      <h2>Сообщения за 7 дней</h2>
-      <ul class="day-list" id="dayList"></ul>
-      <p class="muted-note">Онлайн — пользователи, у которых сейчас открыто приложение.</p>
-    </section>
-
     <section class="tab-panel hidden" data-panel="ringtones">
       <form id="ringtoneForm" class="bg-upload">
         <input name="title" placeholder="Название мелодии" maxlength="120">
@@ -87,6 +85,16 @@
       </form>
     </section>
   </main>
+
+  <div class="chart-modal hidden" id="chartModal">
+    <div class="chart-card glass">
+      <div class="chart-head">
+        <h2 id="chartTitle"></h2>
+        <button type="button" class="secondary" id="chartClose">Закрыть</button>
+      </div>
+      <div id="chartBody"></div>
+    </div>
+  </div>
 
   <script src="scripts/api.js"></script>
   <script src="scripts/admin.js"></script>
