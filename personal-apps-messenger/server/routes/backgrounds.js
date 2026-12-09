@@ -8,9 +8,40 @@ const media = require('../media');
 const router = express.Router();
 router.use(requireLogin);
 
+// Устройство и тема приходят из браузера; некорректные значения отбрасываются
+function parseScope(query) {
+  const device = query.device === 'mobile' ? 'mobile' : 'desktop';
+  const theme = query.theme === 'light' ? 'light' : 'dark';
+  return { device, theme };
+}
+
 router.get('/', wrap(async (req, res) => {
-  const rows = await db().query('SELECT id, title, is_default FROM backgrounds ORDER BY id');
+  const { device, theme } = parseScope(req.query);
+  const rows = await db().query(`
+    SELECT id, title, is_default FROM backgrounds
+    WHERE (device = ? OR device = 'both') AND (theme = ? OR theme = 'both')
+    ORDER BY id
+  `, [device, theme]);
   res.json(rows.map((row) => ({ id: row.id, title: row.title, isDefault: !!row.is_default })));
+}));
+
+// Фон, который увидит пользователь на этом устройстве в этой теме
+router.get('/current', wrap(async (req, res) => {
+  const { device, theme } = parseScope(req.query);
+  const column = media.slotColumn(device, theme);
+  const own = req.user[column];
+
+  if (own) {
+    const rows = await db().query('SELECT id FROM backgrounds WHERE id = ?', [own]);
+    if (rows[0]) return res.json({ backgroundId: rows[0].id, own: true });
+  }
+
+  const rows = await db().query(`
+    SELECT id FROM backgrounds
+    WHERE (device = ? OR device = 'both') AND (theme = ? OR theme = 'both')
+    ORDER BY is_default DESC, id LIMIT 1
+  `, [device, theme]);
+  res.json({ backgroundId: rows[0] ? rows[0].id : null, own: false });
 }));
 
 router.get('/:id/file', wrap(async (req, res) => {

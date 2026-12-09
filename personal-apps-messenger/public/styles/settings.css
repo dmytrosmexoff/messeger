@@ -111,3 +111,22 @@
   width: 18px;
   height: 18px;
 }
+
+.font-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.font-option {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.font-option.selected {
+  background: var(--accent);
+  color: #fff;
+}

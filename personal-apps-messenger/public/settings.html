@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Настройки</title>
   <script src="scripts/theme.js"></script>
   <link rel="stylesheet" href="styles/base.css">
@@ -46,9 +46,15 @@
     </section>
 
     <section class="settings-card">
-      <h2>Фон чата</h2>
+      <h2 id="bgTitle">Фон чата</h2>
       <div class="bg-grid" id="bgGrid"></div>
       <p class="message" id="bgMessage"></p>
+    </section>
+
+    <section class="settings-card">
+      <h2>Размер текста</h2>
+      <div class="font-options" id="fontOptions"></div>
+      <p class="muted-note">Средний — размер по умолчанию.</p>
     </section>
 
     <section class="settings-card">

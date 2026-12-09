@@ -40,6 +40,7 @@ document.querySelectorAll('.tab[data-tab]').forEach((tab) => {
     if (tab.dataset.tab === 'backgrounds') loadBackgrounds();
     if (tab.dataset.tab === 'settings') loadSettings();
     if (tab.dataset.tab === 'ringtones') loadRingtones();
+    if (tab.dataset.tab === 'stats') loadStats();
   });
 });
 
@@ -115,7 +116,9 @@ function makeBackgroundCard(bg) {
   card.append(img);
 
   const label = document.createElement('span');
-  label.textContent = bg.isDefault ? `${bg.title} (по умолчанию)` : bg.title;
+  const deviceText = { both: 'телефон и ПК', mobile: 'телефон', desktop: 'ПК' }[bg.device] || '';
+  const themeText = { both: 'светлая и тёмная', dark: 'тёмная', light: 'светлая' }[bg.theme] || '';
+  label.textContent = `${bg.title} · ${deviceText}, ${themeText}${bg.isDefault ? ' · по умолчанию' : ''}`;
   card.append(label);
 
   card.addEventListener('click', async () => {
@@ -272,5 +275,54 @@ ringtoneForm.addEventListener('submit', async (event) => {
     showMessage(ringtoneMessage, error.message);
   }
 });
+
+// ----- Статистика -----
+function statCard(title, value) {
+  const card = document.createElement('div');
+  card.className = 'stat-card';
+  const number = document.createElement('strong');
+  number.textContent = value;
+  const label = document.createElement('span');
+  label.textContent = title;
+  card.append(number, label);
+  return card;
+}
+
+async function loadStats() {
+  const stats = await api('/api/admin/stats');
+  const grid = document.getElementById('statGrid');
+  grid.replaceChildren(
+    statCard('Пользователей', stats.users.total),
+    statCard('Онлайн сейчас', stats.users.online),
+    statCard('Подтверждены', stats.users.approved),
+    statCard('Ожидают заявки', stats.users.pending),
+    statCard('Отклонены', stats.users.rejected),
+    statCard('Сообщений всего', stats.messages.total),
+    statCard('Сообщений сегодня', stats.messages.today),
+    statCard('Отозвано сообщений', stats.messages.recalled),
+    statCard('Дружеских связей', stats.friendships),
+    statCard('Файлов', stats.files.count),
+    statCard('Объём файлов, МБ', stats.files.totalMb),
+    statCard('Фонов', stats.backgrounds),
+    statCard('Мелодий', stats.ringtones)
+  );
+
+  const dayList = document.getElementById('dayList');
+  dayList.replaceChildren();
+  const max = Math.max(1, ...stats.messages.last7Days.map((d) => d.messages));
+  stats.messages.last7Days.forEach((day) => {
+    const row = document.createElement('li');
+    row.className = 'day-row';
+    const date = document.createElement('span');
+    date.textContent = day.date;
+    const bar = document.createElement('div');
+    bar.className = 'day-bar';
+    bar.style.width = Math.round((day.messages / max) * 100) + '%';
+    const count = document.createElement('span');
+    count.textContent = day.messages;
+    row.append(date, bar, count);
+    dayList.append(row);
+  });
+}
 
 loadUsers();

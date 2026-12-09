@@ -230,7 +230,14 @@ async function upgradeSchema(conn) {
     ['users', 'background_id', 'INTEGER'],
     ['messages', 'reply_to_id', 'INTEGER'],
     ['messages', 'edited_at', str(19)],
-    ['users', 'last_seen', str(19)]
+    ['users', 'last_seen', str(19)],
+    ['backgrounds', 'device', `${str(16)} NOT NULL DEFAULT 'both'`],
+    ['backgrounds', 'theme', `${str(16)} NOT NULL DEFAULT 'both'`],
+    ['users', 'bg_dark_desktop', 'INTEGER'],
+    ['users', 'bg_light_desktop', 'INTEGER'],
+    ['users', 'bg_dark_mobile', 'INTEGER'],
+    ['users', 'bg_light_mobile', 'INTEGER'],
+    ['users', 'font_size', `${str(16)} NOT NULL DEFAULT 'medium'`]
   ];
   for (const [table, column, definition] of columns) {
     if (!(await columnExists(conn, table, column))) {

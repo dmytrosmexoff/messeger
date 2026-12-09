@@ -48,7 +48,7 @@ const Calls = (() => {
 
   async function getMicrophone() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Звонки работают только по HTTPS или на localhost');
+      throw new Error('Звонки работают только по HTTPS');
     }
     return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
   }

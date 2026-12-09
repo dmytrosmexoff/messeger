@@ -54,7 +54,7 @@ app.use(wrap(async (req, res, next) => {
   if (!AUTH_PAGES.includes(req.path)) return next();
   const user = await currentUser(req);
   if (!user || user.status !== 'approved') return next();
-  res.redirect(user.is_admin ? '/admin.html' : '/chat.html');
+  res.redirect('/chat.html');
 }));
 
 app.use(express.static(path.join(__dirname, '..', 'public'), {

@@ -30,6 +30,18 @@ function audioExtFor(mime) {
   return AUDIO_TYPES[mime] || null;
 }
 
+// Фон хранится отдельно для каждого устройства и темы: колонка users.bg_<тема>_<устройство>
+const SLOT_COLUMNS = {
+  dark_desktop: 'bg_dark_desktop',
+  light_desktop: 'bg_light_desktop',
+  dark_mobile: 'bg_dark_mobile',
+  light_mobile: 'bg_light_mobile'
+};
+
+function slotColumn(device, theme) {
+  return SLOT_COLUMNS[`${theme}_${device}`] || null;
+}
+
 function extFor(mime) {
   return IMAGE_TYPES[mime] || null;
 }
@@ -44,4 +56,4 @@ function removeRelative(relPath) {
   }
 }
 
-module.exports = { DATA_DIR, AVATAR_DIR, BACKGROUND_DIR, RINGTONE_DIR, ensureDirs, extFor, audioExtFor, removeRelative };
+module.exports = { DATA_DIR, AVATAR_DIR, BACKGROUND_DIR, RINGTONE_DIR, ensureDirs, extFor, audioExtFor, removeRelative, slotColumn };

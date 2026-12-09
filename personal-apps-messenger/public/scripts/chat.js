@@ -84,6 +84,7 @@ function scrollToBottom() {
 function fitToViewport() {
   const viewport = window.visualViewport;
   app.style.height = (viewport ? viewport.height : window.innerHeight) + 'px';
+  window.scrollTo(0, 0);
   scrollToBottom();
 }
 
@@ -91,6 +92,16 @@ function applyBackground(backgroundId) {
   messagesList.style.backgroundImage = backgroundId
     ? `url("/api/backgrounds/${backgroundId}/file")`
     : '';
+}
+
+// Фон для текущего устройства и темы
+async function loadBackground() {
+  try {
+    const data = await api(`/api/backgrounds/current?device=${Device.key()}&theme=${Theme.current()}`);
+    applyBackground(data.backgroundId);
+  } catch (error) {
+    applyBackground(null);
+  }
 }
 
 function statusTextFor(friend) {
@@ -707,6 +718,8 @@ window.addEventListener('pageshow', (event) => {
 
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', fitToViewport);
+  // Если iPhone сдвинул страницу при вводе текста, возвращаем её на место
+  window.visualViewport.addEventListener('scroll', () => window.scrollTo(0, 0));
 }
 fitToViewport();
 
@@ -718,15 +731,13 @@ async function start() {
     return;
   }
 
-  // Администратор после входа попадает в админку; переписку можно открыть по ссылке «Чаты» в админке
-  if (me.isAdmin && !new URLSearchParams(location.search).has('chat')) {
-    location.replace('admin.html');
-    return;
-  }
+  // Админ попадает в чаты так же, как обычный пользователь; админка открывается ссылкой
   if (me.isAdmin) adminLink.classList.remove('hidden');
+  if (me.fontSize) Theme.setFont(me.fontSize);
 
   meName.textContent = [me.firstName, me.lastName].filter(Boolean).join(' ');
-  applyBackground(me.backgroundId);
+  await loadBackground();
+  window.addEventListener('themechange', loadBackground);
 
   try {
     settings = await api('/api/settings');

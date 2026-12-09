@@ -34,12 +34,18 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};
+  const isCall = data.type === 'call';
   event.waitUntil(self.registration.showNotification(data.title || 'Мессенджер', {
     body: data.body || '',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     tag: data.tag || 'messenger',
-    data: { url: data.url || '/chat.html' }
+    data: { url: data.url || '/chat.html' },
+    // Звонок не исчезает сам и вибрирует длиннее; сообщение — стандартный звук телефона
+    requireInteraction: isCall,
+    renotify: true,
+    silent: false,
+    vibrate: isCall ? [500, 250, 500, 250, 500] : [200, 100, 200]
   }));
 });
 

@@ -17,7 +17,7 @@
     npm install
     ADMIN_LOGIN=admin ADMIN_PASSWORD=ваш_пароль npm start
 
-Сервер работает на порту 7850: http://localhost:7850
+Сервер работает на порту 7850: http://umbrel.local:7850
 
 Переменные окружения:
 - `ADMIN_LOGIN`, `ADMIN_PASSWORD` — создают администратора при первом запуске

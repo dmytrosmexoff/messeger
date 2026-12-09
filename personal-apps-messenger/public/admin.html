@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Администрирование</title>
   <script src="scripts/theme.js"></script>
   <link rel="stylesheet" href="styles/base.css">
@@ -17,6 +17,7 @@
       <button type="button" class="tab active" data-tab="users">Пользователи</button>
       <button type="button" class="tab" data-tab="backgrounds">Фоны чатов</button>
       <button type="button" class="tab" data-tab="ringtones">Мелодии</button>
+      <button type="button" class="tab" data-tab="stats">Статистика</button>
       <button type="button" class="tab" data-tab="settings">Настройки</button>
     </nav>
     <div class="top-actions">
@@ -36,12 +37,29 @@
     <section class="tab-panel hidden" data-panel="backgrounds">
       <form id="backgroundForm" class="bg-upload">
         <input name="title" placeholder="Название фона" maxlength="120">
+        <select name="device">
+          <option value="both">Телефон и ПК</option>
+          <option value="mobile">Только телефон</option>
+          <option value="desktop">Только ПК</option>
+        </select>
+        <select name="theme">
+          <option value="both">Светлая и тёмная тема</option>
+          <option value="dark">Только тёмная тема</option>
+          <option value="light">Только светлая тема</option>
+        </select>
         <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required>
         <button type="submit">Добавить фон</button>
         <p class="message" id="backgroundMessage"></p>
       </form>
       <p class="muted-note">Фото с iPhone в формате HEIC не открываются на компьютере. Сохраните такой файл как JPG.</p>
       <div class="bg-grid" id="backgroundList"></div>
+    </section>
+
+    <section class="tab-panel hidden" data-panel="stats">
+      <div class="stat-grid" id="statGrid"></div>
+      <h2>Сообщения за 7 дней</h2>
+      <ul class="day-list" id="dayList"></ul>
+      <p class="muted-note">Онлайн — пользователи, у которых сейчас открыто приложение.</p>
     </section>
 
     <section class="tab-panel hidden" data-panel="ringtones">

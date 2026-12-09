@@ -57,7 +57,7 @@ function attachCalls(io) {
         const online = await io.in(`user:${target.id}`).fetchSockets();
         if (online.length === 0) {
           const callerName = await getDisplayName(me);
-          notifyUser(target.id, { title: 'Пропущенный звонок', body: `${callerName} звонит вам. Откройте приложение`, url: '/chat.html', tag: 'call' })
+          notifyUser(target.id, { type: 'call', title: 'Вам звонят', body: `${callerName} звонит вам. Откройте приложение`, url: '/chat.html', tag: 'call' })
             .catch((err) => console.error(err));
           return reply(ack, { error: 'Пользователь не в сети. Отправили уведомление' });
         }

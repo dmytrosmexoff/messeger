@@ -131,3 +131,10 @@ select {
   letter-spacing: 4px;
   color: var(--accent);
 }
+
+/* Поля не больше 16px, иначе iPhone увеличивает страницу при фокусе */
+input,
+textarea,
+select {
+  font-size: 16px;
+}

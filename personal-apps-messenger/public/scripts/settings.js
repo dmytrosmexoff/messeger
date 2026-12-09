@@ -4,6 +4,7 @@ const avatarButton = document.getElementById('avatarBtn');
 const avatarMessage = document.getElementById('avatarMessage');
 const profileForm = document.getElementById('profileForm');
 const profileMessage = document.getElementById('profileMessage');
+const backgroundTitle = document.getElementById('bgTitle');
 const backgroundGrid = document.getElementById('bgGrid');
 const backgroundMessage = document.getElementById('bgMessage');
 const themeButton = document.getElementById('themeBtn');
@@ -36,6 +37,8 @@ async function loadMe() {
   }
   profileForm.elements.email.value = me.email;
   refreshAvatar();
+  if (me.fontSize) Theme.setFont(me.fontSize);
+  renderFontOptions();
   return true;
 }
 
@@ -74,6 +77,12 @@ profileForm.addEventListener('submit', async (event) => {
   }
 });
 
+function scopeLabel() {
+  const device = Device.isMobile() ? 'телефон' : 'ПК';
+  const theme = Theme.current() === 'light' ? 'светлая тема' : 'тёмная тема';
+  return `${theme}, ${device}`;
+}
+
 function makeBackgroundCard(title, backgroundId, selected) {
   const card = document.createElement('div');
   card.className = 'bg-option' + (selected ? ' selected' : '');
@@ -83,7 +92,7 @@ function makeBackgroundCard(title, backgroundId, selected) {
     const img = document.createElement('img');
     img.src = `/api/backgrounds/${backgroundId}/file`;
     img.alt = title;
-    // Если картинку не удалось открыть (например, другой формат), карточку скрываем
+    // Если картинку не удалось открыть, карточку скрываем
     img.addEventListener('error', () => card.remove());
     card.append(img);
   }
@@ -94,10 +103,17 @@ function makeBackgroundCard(title, backgroundId, selected) {
   return card;
 }
 
+// Показываем фоны только для текущего устройства и темы
 async function loadBackgrounds() {
-  const list = await api('/api/backgrounds');
+  const scope = `device=${Device.key()}&theme=${Theme.current()}`;
+  backgroundTitle.textContent = `Фон чата: ${scopeLabel()}`;
+
+  const [list, current] = await Promise.all([
+    api(`/api/backgrounds?${scope}`),
+    api(`/api/backgrounds/current?${scope}`)
+  ]);
   backgroundGrid.replaceChildren();
-  const chosen = me.hasOwnBackground ? me.backgroundId : null;
+  const chosen = current.own ? current.backgroundId : null;
   backgroundGrid.append(makeBackgroundCard('По умолчанию', null, chosen === null));
   list.forEach((bg) => {
     backgroundGrid.append(makeBackgroundCard(bg.title, bg.id, chosen === bg.id));
@@ -106,7 +122,11 @@ async function loadBackgrounds() {
 
 async function chooseBackground(backgroundId) {
   try {
-    me = await api('/api/auth/background', 'PATCH', { backgroundId });
+    await api('/api/auth/background', 'PATCH', {
+      device: Device.key(),
+      theme: Theme.current(),
+      backgroundId
+    });
     showMessage(backgroundMessage, 'Фон сохранён. Откройте чат, чтобы увидеть его', true);
     await loadBackgrounds();
   } catch (error) {
@@ -114,7 +134,39 @@ async function chooseBackground(backgroundId) {
   }
 }
 
+const FONT_OPTIONS = [
+  { size: 'small', label: 'Маленький' },
+  { size: 'medium', label: 'Средний' },
+  { size: 'large', label: 'Большой' },
+  { size: 'huge', label: 'Огромный' }
+];
+const fontOptions = document.getElementById('fontOptions');
+
+function renderFontOptions() {
+  const current = (me && me.fontSize) || 'medium';
+  fontOptions.replaceChildren();
+  FONT_OPTIONS.forEach((option) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'font-option' + (option.size === current ? ' selected' : '');
+    button.textContent = option.label;
+    button.addEventListener('click', () => chooseFont(option.size));
+    fontOptions.append(button);
+  });
+}
+
+async function chooseFont(size) {
+  Theme.setFont(size);
+  try {
+    me = await api('/api/auth/font-size', 'PATCH', { fontSize: size });
+    renderFontOptions();
+  } catch (error) {
+    showMessage(profileMessage, error.message);
+  }
+}
+
 themeButton.addEventListener('click', () => Theme.toggle());
+window.addEventListener('themechange', () => loadBackgrounds().catch(() => {}));
 
 notifyButton.addEventListener('click', async () => {
   try {

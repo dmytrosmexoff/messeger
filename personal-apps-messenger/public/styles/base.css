@@ -53,3 +53,53 @@ body {
   --muted: #7b8a99;
   color-scheme: light;
 }
+
+/* Страница не масштабируется и не уезжает в стороны */
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+/* Размер текста: medium — по умолчанию */
+html[data-font="small"] { --fs: 0.875; }
+html[data-font="medium"],
+html:not([data-font]) { --fs: 1; }
+html[data-font="large"] { --fs: 1.15; }
+html[data-font="huge"] { --fs: 1.3; }
+
+body {
+  font-size: calc(16px * var(--fs)) !important;
+}
+
+.bubble,
+.friend-name,
+.friend-preview,
+.friend-time,
+.status-text,
+.chat-name,
+.quote,
+.context-bar,
+.side-message,
+.meta,
+.muted-note,
+.bubble-time,
+.bubble-meta,
+.icon-action,
+.notify-btn,
+.logout,
+.tab,
+.actions button,
+.settings-card h2,
+.select-actions button {
+  font-size: calc(14px * var(--fs)) !important;
+}
+
+.friend-name {
+  font-size: calc(16px * var(--fs)) !important;
+}

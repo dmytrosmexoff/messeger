@@ -23,15 +23,12 @@ function publicUser(user) {
   };
 }
 
-// Профиль с настройками: аватар и фон. Если свой фон не выбран, берётся фон по умолчанию
+// Профиль: аватар и признак, что аватар загружен
 async function profileOf(user) {
-  const defaults = await db().query('SELECT id FROM backgrounds WHERE is_default = 1 LIMIT 1');
-  const defaultId = defaults[0] ? defaults[0].id : null;
   return {
     ...publicUser(user),
     hasAvatar: !!user.avatar_path,
-    hasOwnBackground: !!user.background_id,
-    backgroundId: user.background_id || defaultId
+    fontSize: user.font_size || 'medium'
   };
 }
 
@@ -161,17 +158,30 @@ router.patch('/profile', requireLogin, wrap(async (req, res) => {
   res.json(await profileOf(await currentUser(req)));
 }));
 
-// Выбор фона чата. null означает «фон по умолчанию»
+// Выбор фона для устройства и темы. backgroundId = null означает «фон по умолчанию»
 router.patch('/background', requireLogin, wrap(async (req, res) => {
+  const device = req.body.device === 'mobile' ? 'mobile' : 'desktop';
+  const theme = req.body.theme === 'light' ? 'light' : 'dark';
+  const column = media.slotColumn(device, theme);
+
   const raw = req.body.backgroundId;
   if (raw === null || raw === undefined || raw === '') {
-    await db().run('UPDATE users SET background_id = NULL WHERE id = ?', [req.user.id]);
+    await db().run(`UPDATE users SET ${column} = NULL WHERE id = ?`, [req.user.id]);
   } else {
     const id = Number(raw);
     const rows = await db().query('SELECT id FROM backgrounds WHERE id = ?', [id]);
     if (!rows[0]) return res.status(404).json({ error: 'Фон не найден' });
-    await db().run('UPDATE users SET background_id = ? WHERE id = ?', [id, req.user.id]);
+    await db().run(`UPDATE users SET ${column} = ? WHERE id = ?`, [id, req.user.id]);
   }
+  res.json(await profileOf(await currentUser(req)));
+}));
+
+// Размер текста: small, medium (по умолчанию), large, huge
+const FONT_SIZES = ['small', 'medium', 'large', 'huge'];
+router.patch('/font-size', requireLogin, wrap(async (req, res) => {
+  const size = String(req.body.fontSize || '');
+  if (!FONT_SIZES.includes(size)) return res.status(400).json({ error: 'Неизвестный размер текста' });
+  await db().run('UPDATE users SET font_size = ? WHERE id = ?', [size, req.user.id]);
   res.json(await profileOf(await currentUser(req)));
 }));
 

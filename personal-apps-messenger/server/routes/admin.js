@@ -93,23 +93,27 @@ router.put('/settings', wrap(async (req, res) => {
 
 // ----- Фоны чатов -----
 router.get('/backgrounds', wrap(async (req, res) => {
-  const rows = await db().query('SELECT id, title, is_default FROM backgrounds ORDER BY id');
-  res.json(rows.map((row) => ({ id: row.id, title: row.title, isDefault: !!row.is_default })));
+  const rows = await db().query('SELECT id, title, is_default, device, theme FROM backgrounds ORDER BY id');
+  res.json(rows.map((row) => ({
+    id: row.id, title: row.title, isDefault: !!row.is_default, device: row.device, theme: row.theme
+  })));
 }));
 
 router.post('/backgrounds', handleBackgroundUpload, wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Выберите файл' });
 
   const title = String(req.body.title || '').trim().slice(0, 120) || 'Фон';
+  const device = ['mobile', 'desktop'].includes(req.body.device) ? req.body.device : 'both';
+  const theme = ['dark', 'light'].includes(req.body.theme) ? req.body.theme : 'both';
   const relPath = path.relative(media.DATA_DIR, req.file.path);
   const count = await db().query('SELECT COUNT(*) AS n FROM backgrounds');
   const isDefault = Number(count[0].n) === 0 ? 1 : 0;
 
   const id = await db().insert(
-    'INSERT INTO backgrounds (title, file_path, mime_type, is_default, created_at) VALUES (?, ?, ?, ?, ?)',
-    [title, relPath, req.file.mimetype, isDefault, stamp()]
+    'INSERT INTO backgrounds (title, file_path, mime_type, is_default, created_at, device, theme) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [title, relPath, req.file.mimetype, isDefault, stamp(), device, theme]
   );
-  res.status(201).json({ id, title, isDefault: !!isDefault });
+  res.status(201).json({ id, title, isDefault: !!isDefault, device, theme });
 }));
 
 router.put('/backgrounds/:id/default', wrap(async (req, res) => {
@@ -125,7 +129,9 @@ router.delete('/backgrounds/:id', wrap(async (req, res) => {
   if (!rows[0]) return res.status(404).json({ error: 'Фон не найден' });
 
   media.removeRelative(rows[0].file_path);
-  await db().run('UPDATE users SET background_id = NULL WHERE background_id = ?', [id]);
+  for (const column of ['bg_dark_desktop', 'bg_light_desktop', 'bg_dark_mobile', 'bg_light_mobile']) {
+    await db().run(`UPDATE users SET ${column} = NULL WHERE ${column} = ?`, [id]);
+  }
   await db().run('DELETE FROM backgrounds WHERE id = ?', [id]);
   res.json({ ok: true });
 }));
@@ -198,6 +204,58 @@ router.delete('/ringtones/:id', wrap(async (req, res) => {
   media.removeRelative(rows[0].file_path);
   await db().run('DELETE FROM ringtones WHERE id = ?', [id]);
   res.json({ ok: true });
+}));
+
+// ----- Статистика -----
+router.get('/stats', wrap(async (req, res) => {
+  const count = async (sql, params = []) => Number((await db().query(sql, params))[0].n);
+
+  const byStatus = await db().query('SELECT status, COUNT(*) AS n FROM users GROUP BY status');
+  const statusCount = { approved: 0, pending: 0, rejected: 0 };
+  byStatus.forEach((row) => { statusCount[row.status] = Number(row.n); });
+
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const days = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const start = new Date(todayStart.getTime() - i * 86400000);
+    const end = new Date(start.getTime() + 86400000);
+    days.push({
+      date: start.toISOString().slice(0, 10),
+      messages: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ? AND created_at < ?',
+        [stamp(start), stamp(end)])
+    });
+  }
+
+  const files = await db().query('SELECT COUNT(*) AS n, COALESCE(SUM(file_size), 0) AS total FROM attachments');
+  const io = req.app.get('io');
+  const onlineSockets = io ? await io.fetchSockets() : [];
+  const onlineUsers = new Set(onlineSockets
+    .map((socket) => socket.request.session && socket.request.session.userId)
+    .filter(Boolean));
+
+  res.json({
+    users: {
+      total: statusCount.approved + statusCount.pending + statusCount.rejected,
+      approved: statusCount.approved,
+      pending: statusCount.pending,
+      rejected: statusCount.rejected,
+      online: onlineUsers.size
+    },
+    messages: {
+      total: await count('SELECT COUNT(*) AS n FROM messages'),
+      today: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ?', [stamp(todayStart)]),
+      recalled: await count('SELECT COUNT(*) AS n FROM messages WHERE recalled_at IS NOT NULL'),
+      last7Days: days
+    },
+    files: {
+      count: Number(files[0].n),
+      totalMb: (Number(files[0].total) / (1024 * 1024)).toFixed(1)
+    },
+    friendships: await count('SELECT COUNT(*) AS n FROM friendships'),
+    backgrounds: await count('SELECT COUNT(*) AS n FROM backgrounds'),
+    ringtones: await count('SELECT COUNT(*) AS n FROM ringtones')
+  });
 }));
 
 module.exports = router;

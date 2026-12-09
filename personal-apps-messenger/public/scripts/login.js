@@ -12,7 +12,7 @@ loginForm.addEventListener('submit', async (event) => {
       password: form.get('password')
     });
     // replace: страница входа не остаётся в истории, и «назад» не возвращает на неё
-    location.replace(user.isAdmin ? 'admin.html' : 'chat.html');
+    location.replace('chat.html');
   } catch (error) {
     loginMessage.textContent = error.message;
   }
