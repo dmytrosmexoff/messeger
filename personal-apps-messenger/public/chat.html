@@ -80,8 +80,9 @@
   </div>
 
   <div class="call-modal hidden" id="incomingCall">
-    <div class="call-card glass">
-      <p class="muted">Входящий звонок</p>
+    <div class="call-card">
+      <div class="call-avatar" id="incomingAvatar"></div>
+      <p class="call-caption">Входящий звонок</p>
       <h2 id="incomingName"></h2>
       <div class="call-actions">
         <button type="button" class="danger" id="rejectCallBtn">Отклонить</button>
@@ -91,8 +92,9 @@
   </div>
 
   <div class="call-bar glass hidden" id="callBar">
+    <div class="call-avatar" id="callAvatar"></div>
     <span id="callName"></span>
-    <span class="muted" id="callStatus"></span>
+    <span class="call-caption" id="callStatus"></span>
     <button type="button" class="secondary" id="muteCallBtn">Выключить микрофон</button>
     <button type="button" class="danger" id="endCallBtn">Завершить</button>
   </div>

@@ -20,6 +20,7 @@ const iceRoutes = require('./routes/ice');
 const settingsRoutes = require('./routes/settings');
 const backgroundRoutes = require('./routes/backgrounds');
 const ringtoneRoutes = require('./routes/ringtones');
+const linkRoutes = require('./routes/links');
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const sessionMiddleware = session({
@@ -71,6 +72,7 @@ app.use('/api/calls', iceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/backgrounds', backgroundRoutes);
 app.use('/api/ringtones', ringtoneRoutes);
+app.use('/api/links', linkRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

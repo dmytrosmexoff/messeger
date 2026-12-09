@@ -728,3 +728,51 @@ body.chat-page {
   color: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+
+/* Ссылки в сообщениях и карточка предпросмотра */
+.msg-text a {
+  color: var(--accent);
+  word-break: break-all;
+  text-decoration: underline;
+}
+
+.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.link-image {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.link-site {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.link-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-description {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

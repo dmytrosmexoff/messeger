@@ -373,6 +373,60 @@ function updateBubble(message) {
   }
 }
 
+const URL_PATTERN = /https?:\/\/[^\s<>"']+/g;
+
+// Ссылки в тексте становятся кликабельными; остальной текст вставляется без HTML
+function appendLinkedText(parent, text) {
+  let last = 0;
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const url = match[0];
+    if (match.index > last) parent.append(document.createTextNode(text.slice(last, match.index)));
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = url;
+    parent.append(link);
+    last = match.index + url.length;
+  }
+  if (last < text.length) parent.append(document.createTextNode(text.slice(last)));
+}
+
+// Карточка с заголовком, описанием и картинкой страницы
+async function loadLinkPreview(url, card) {
+  try {
+    const data = await api(`/api/links/preview?url=${encodeURIComponent(url)}`);
+    if (!data.title && !data.description && !data.image) {
+      card.remove();
+      return;
+    }
+    if (data.image) {
+      const img = document.createElement('img');
+      img.className = 'link-image';
+      img.src = data.image;
+      img.alt = '';
+      img.addEventListener('error', () => img.remove());
+      card.append(img);
+    }
+    const site = document.createElement('span');
+    site.className = 'link-site';
+    site.textContent = data.site || '';
+    const title = document.createElement('strong');
+    title.className = 'link-title';
+    title.textContent = data.title || url;
+    card.append(site, title);
+    if (data.description) {
+      const description = document.createElement('span');
+      description.className = 'link-description';
+      description.textContent = data.description;
+      card.append(description);
+    }
+    card.addEventListener('click', () => window.open(url, '_blank', 'noopener'));
+  } catch (error) {
+    card.remove();
+  }
+}
+
 function renderMessage(message) {
   if (messagesList.querySelector(`[data-id="${message.id}"]`)) return;
   messageCache.set(message.id, message);
@@ -399,8 +453,16 @@ function renderMessage(message) {
   if (message.text) {
     const text = document.createElement('span');
     text.className = 'msg-text';
-    text.textContent = message.text;
+    appendLinkedText(text, message.text);
     item.append(text);
+
+    const firstLink = message.text.match(URL_PATTERN);
+    if (firstLink) {
+      const card = document.createElement('div');
+      card.className = 'link-card';
+      item.append(card);
+      loadLinkPreview(firstLink[0], card);
+    }
   }
 
   const meta = document.createElement('div');

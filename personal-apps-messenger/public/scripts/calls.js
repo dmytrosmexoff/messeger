@@ -17,14 +17,20 @@ const Calls = (() => {
   let pendingCandidates = [];
   const ui = {};
 
+  function initialsOf(name) {
+    return (name || '').split(' ').filter(Boolean).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
+  }
+
   function setStatus(text) {
     ui.status.textContent = text;
   }
 
   function showCallBar(name, status) {
     ui.name.textContent = name;
+    ui.avatar.textContent = initialsOf(name);
     setStatus(status);
     ui.bar.classList.remove('hidden');
+    ui.bar.classList.add('call-active');
   }
 
   function resetCall() {
@@ -39,6 +45,7 @@ const Calls = (() => {
     }
     ui.remote.srcObject = null;
     ui.bar.classList.add('hidden');
+    ui.bar.classList.remove('call-active');
     ui.incoming.classList.add('hidden');
     ui.mute.textContent = 'Выключить микрофон';
     callId = null;
@@ -227,6 +234,7 @@ const Calls = (() => {
       callId = id;
       role = 'callee';
       ui.incomingName.textContent = from;
+      ui.incomingAvatar.textContent = initialsOf(from);
       ui.incoming.classList.remove('hidden');
       startTone('incoming');
     });
@@ -282,6 +290,8 @@ const Calls = (() => {
     ui.incoming = document.getElementById('incomingCall');
     ui.incomingName = document.getElementById('incomingName');
     ui.bar = document.getElementById('callBar');
+    ui.avatar = document.getElementById('callAvatar');
+    ui.incomingAvatar = document.getElementById('incomingAvatar');
     ui.name = document.getElementById('callName');
     ui.status = document.getElementById('callStatus');
     ui.mute = document.getElementById('muteCallBtn');

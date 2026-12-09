@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Мессенджер</string>
     <!-- Адрес вашего сервера с HTTPS. Замените YOUR_DOMAIN перед сборкой -->
-    <string name="server_url">https://text.magtape.cloud/chat.html</string>
+    <string name="server_url">https://YOUR_DOMAIN/chat.html</string>
 </resources>
