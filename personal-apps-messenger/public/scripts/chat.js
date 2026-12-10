@@ -859,6 +859,17 @@ async function start() {
   if (me.fontSize) Theme.setFont(me.fontSize);
 
   meName.textContent = [me.firstName, me.lastName].filter(Boolean).join(' ');
+  document.getElementById('meId').textContent = 'ID ' + me.userId;
+  const drawerAvatar = document.getElementById('drawerAvatar');
+  drawerAvatar.replaceChildren();
+  if (me.hasAvatar) {
+    const img = document.createElement('img');
+    img.src = `/api/auth/avatar/${me.userId}`;
+    img.alt = '';
+    drawerAvatar.append(img);
+  } else {
+    drawerAvatar.textContent = initials([me.firstName, me.lastName].filter(Boolean).join(' '));
+  }
   await loadBackground();
   window.addEventListener('themechange', loadBackground);
 
@@ -942,5 +953,25 @@ async function start() {
 
   await loadFriends();
 }
+
+// Выдвижная панель меню
+const menuButton = document.getElementById('menuBtn');
+const drawer = document.getElementById('drawer');
+const drawerOverlay = document.getElementById('drawerOverlay');
+const themeMenuButton = document.getElementById('themeBtn');
+
+function openDrawer() {
+  drawer.classList.add('open');
+  drawerOverlay.classList.add('open');
+}
+
+function closeDrawer() {
+  drawer.classList.remove('open');
+  drawerOverlay.classList.remove('open');
+}
+
+menuButton.addEventListener('click', openDrawer);
+drawerOverlay.addEventListener('click', closeDrawer);
+themeMenuButton.addEventListener('click', () => Theme.toggle());
 
 start();

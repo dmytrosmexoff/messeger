@@ -2,7 +2,7 @@ manifestVersion: 1
 id: personal-apps-messenger
 category: social
 name: Messenger
-version: "0.1.31"
+version: "0.1.35"
 tagline: Личный мессенджер
 description: >-
   Личный мессенджер с регистрацией и подтверждением заявок администратором.
@@ -14,4 +14,4 @@ support: https://github.com/dmytrosmexoff/messeger/issues
 port: 7850
 dependencies: []
 gallery: []
-releaseNotes: Кликабельные ссылки с предпросмотром, экран звонка с аватаром, исправлена обрезка экрана в Android.
+releaseNotes: Меню с тремя полосками, уведомления, настройки и выход перенесены в выдвижную панель.
